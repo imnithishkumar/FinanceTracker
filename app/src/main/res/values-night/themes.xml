@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app/src/main/res/values-night/themes.xml (dark window background avoids a white flash) -->
+<resources>
+    <style name="Theme.FinanceTracker" parent="android:Theme.Material.NoActionBar" />
+</resources>
