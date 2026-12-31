@@ -23,15 +23,18 @@ import com.nerdants.financetracker.ui.design.AppDesign
 import com.nerdants.financetracker.ui.design.AppPalette
 import com.nerdants.financetracker.ui.design.glossyAccent
 
-/** Colour swatches, three per row. A tap changes the whole app at once, so the result is visible straight away. */
+private const val PER_ROW = 4
+
+/** Colour swatches in rows of [PER_ROW]. A tap changes the whole app at once, so the result is visible straight away. */
 @Composable
 internal fun PalettePicker(selected: AppPalette, onSelect: (AppPalette) -> Unit) {
     val dark = AppDesign.colors.isDark
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Colour", style = MaterialTheme.typography.labelLarge)
-        AppPalette.entries.chunked(3).forEach { row ->
+        AppPalette.entries.chunked(PER_ROW).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { p -> Swatch(p, p == selected, dark, Modifier.weight(1f)) { onSelect(p) } }
+                repeat(PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Text(selected.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -8,6 +8,24 @@ import androidx.compose.ui.graphics.Color
  * To add one, add an entry here: ThemeContrastTest then checks that all its text stays readable.
  */
 enum class AppPalette(val label: String, val description: String, val light: AppColors, val dark: AppColors) {
+    MEADOW(
+        "Spring Meadow", "Fresh greens with a lime glow",
+        light = tone(dark = false, window = 0xFFF3FFC4 to 0xFFFFFFFF, glow = 0xFFC6FA5F to 0xFFF3FF99, card = 0xFFFFFFFF to 0xFFF9FEEE,
+            input = 0xFFF9FEEE, border = 0xFFDCEBBF, outline = 0xFF7A9160, text = 0xFF16240B, muted = 0xFF475A35, strong = 0xFF467326,
+            accent = longArrayOf(0xFFC6FA5F, 0xFF7FBF3F, 0xFF6EA637), onAccent = 0xFF14220A),
+        dark = tone(dark = true, window = 0xFF22390F to 0xFF080F03, glow = 0xFF6EA637 to 0xFFC6FA5F, card = 0xFF1C2C10 to 0xFF0F1909,
+            input = 0xFF1E2F12, border = 0xFF3F5A28, outline = 0xFF84A35F, text = 0xFFF8FFE8, muted = 0xFFCFDEB8, strong = 0xFFC6FA5F,
+            accent = longArrayOf(0xFFC6FA5F, 0xFF7FBF3F, 0xFF6EA637), onAccent = 0xFF14220A)
+    ),
+    OCEAN(
+        "Deep Ocean", "Midnight black, bright blue and aqua",
+        light = tone(dark = false, window = 0xFFC4F2F2 to 0xFFF4FCFF, glow = 0xFF66E4F2 to 0xFF36BBD9, card = 0xFFFFFFFF to 0xFFF8FDFE,
+            input = 0xFFF7FDFE, border = 0xFFC5E6EE, outline = 0xFF5F8AA0, text = 0xFF00010D, muted = 0xFF35505F, strong = 0xFF0678BF,
+            accent = longArrayOf(0xFF66E4F2, 0xFF36BBD9, 0xFF0C7FC7), onAccent = 0xFF00010D),
+        dark = tone(dark = true, window = 0xFF05304F to 0xFF00010D, glow = 0xFF0678BF to 0xFF36BBD9, card = 0xFF07253D to 0xFF030D1D,
+            input = 0xFF082840, border = 0xFF1C5273, outline = 0xFF4F93B5, text = 0xFFF1FDFF, muted = 0xFFB9DCE6, strong = 0xFF66E4F2,
+            accent = longArrayOf(0xFF66E4F2, 0xFF36BBD9, 0xFF0C7FC7), onAccent = 0xFF00010D)
+    ),
     AURORA(
         "Aurora", "Mint, sky and lilac, like northern lights",
         light = tone(dark = false, window = 0xFFE2FBF6 to 0xFFF3EDFF, glow = 0xFF8FF0DC to 0xFFC9B2FF, card = 0xFFFFFFFF to 0xFFF2FBFB,
@@ -66,7 +84,7 @@ enum class AppPalette(val label: String, val description: String, val light: App
     fun colors(isDark: Boolean): AppColors = if (isDark) dark else light
 
     companion object {
-        val DEFAULT = AURORA
+        val DEFAULT = OCEAN
         fun parse(name: String?): AppPalette = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 }
