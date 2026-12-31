@@ -19,7 +19,7 @@ import com.nerdants.financetracker.util.Money
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainHeader(balance: Double?, load: LoadState, actions: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalContentColor provides OnAccent) {
+    CompositionLocalProvider(LocalContentColor provides AppDesign.colors.onAccent) {
         Row(
             Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
                 .padding(horizontal = 12.dp, vertical = 6.dp)

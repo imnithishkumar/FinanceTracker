@@ -26,9 +26,10 @@ internal val GlossBrush = Brush.verticalGradient(
 )
 
 /** Glossy accent fill for primary buttons, selected chips and the balance card. */
-fun Modifier.glossyAccent(shape: Shape, alpha: Float = 1f): Modifier = this
+@Composable
+fun Modifier.glossyAccent(shape: Shape, alpha: Float = 1f, accent: List<Color> = AppDesign.colors.accent): Modifier = this
     .clip(shape)
-    .background(Brush.linearGradient(AccentGradient), alpha = alpha)
+    .background(Brush.linearGradient(accent), alpha = alpha)
     .background(GlossBrush, alpha = alpha)
     .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f * alpha), Color.White.copy(alpha = 0.08f * alpha))), shape)
 

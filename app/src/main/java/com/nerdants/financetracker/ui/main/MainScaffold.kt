@@ -131,9 +131,9 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
             ) {
                 NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
                     val itemColors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = OnAccent,
+                        selectedIconColor = c.onAccent,
                         selectedTextColor = cs.onSurface,
-                        indicatorColor = AccentGradient[1],
+                        indicatorColor = c.accent[1],
                         unselectedIconColor = cs.onSurfaceVariant,
                         unselectedTextColor = cs.onSurfaceVariant
                     )
@@ -238,6 +238,7 @@ private fun SettingsDialog(onDismiss: () -> Unit) {
                         AppFilterChip(selected = controller.mode == m, onClick = { controller.updateMode(m) }, label = { Text(m.label) })
                     }
                 }
+                PalettePicker(controller.palette, controller::updatePalette)
 
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

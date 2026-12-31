@@ -66,7 +66,7 @@ fun AppCard(
 // Buttons, chips, fields
 // =====================================================================================
 
-/** Primary action: glossy accent with white text. */
+/** Primary action: glossy accent. */
 @Composable
 fun AppButton(
     onClick: () -> Unit,
@@ -82,7 +82,7 @@ fun AppButton(
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalContentColor provides OnAccent) {
+        CompositionLocalProvider(LocalContentColor provides AppDesign.colors.onAccent) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge) {
                 Row(
                     horizontalArrangement = Arrangement.Center,
@@ -137,7 +137,7 @@ fun AppFilterChip(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalContentColor provides if (selected) OnAccent else MaterialTheme.colorScheme.onSurface) {
+        CompositionLocalProvider(LocalContentColor provides if (selected) c.onAccent else MaterialTheme.colorScheme.onSurface) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge, label)
         }
     }
