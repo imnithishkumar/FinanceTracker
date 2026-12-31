@@ -53,6 +53,7 @@ import com.nerdants.financetracker.ui.planner.MoneyHabitsCard
 import com.nerdants.financetracker.ui.planner.MoneyHost
 import com.nerdants.financetracker.ui.planner.PlannerViewModel
 import com.nerdants.financetracker.ui.planner.plannerViewModelFactory
+import com.nerdants.financetracker.util.CsvExporter
 import com.nerdants.financetracker.work.ReminderPrefs
 import androidx.fragment.app.FragmentActivity
 import com.nerdants.financetracker.ui.theme.LocalThemeController
@@ -80,6 +81,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(TAB_DASHBOARD) }
     var menu by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showExport by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
     val load by vm.loadState.collectAsStateWithLifecycle()
     val deletedBudget by vm.deletedBudget.collectAsStateWithLifecycle()
@@ -110,19 +112,14 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            AppBox(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
-                strong = true
-            ) {
-                MainHeader(balance = if (tab == TAB_HABITS) null else totals.balance, load = load) {
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
-                        MainMenu(
-                            expanded = menu, onDismiss = { menu = false },
-                            onSettings = { showSettings = true }, onReport = { vm.sendMonthlyReport() }, onSignOut = { confirmSignOut = true }
-                        )
-                    }
+            MainHeader(balance = if (tab == TAB_HABITS) null else totals.balance, load = load) {
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
+                    MainMenu(
+                        expanded = menu, onDismiss = { menu = false },
+                        onSettings = { showSettings = true }, onExport = { showExport = true },
+                        onReport = { vm.sendMonthlyReport() }, onSignOut = { confirmSignOut = true }
+                    )
                 }
             }
         },
@@ -134,9 +131,9 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
             ) {
                 NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
                     val itemColors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = cs.onPrimaryContainer,
+                        selectedIconColor = OnAccent,
                         selectedTextColor = cs.onSurface,
-                        indicatorColor = cs.primaryContainer,          // solid pill
+                        indicatorColor = AccentGradient[1],
                         unselectedIconColor = cs.onSurfaceVariant,
                         unselectedTextColor = cs.onSurfaceVariant
                     )
@@ -165,7 +162,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
             }
         }
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when (tab) {
                 TAB_DASHBOARD -> LoadGate(load, vm::retryLoad) { DashboardHost(vm, onEdit = { t ->
                     if (t.isDebtLinked) {
@@ -188,13 +185,29 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     }
 
     if (showSettings) SettingsDialog(onDismiss = { showSettings = false })
+    if (showExport) {
+        val filter by vm.filter.collectAsStateWithLifecycle()
+        val rangeTx by vm.rangeTransactions.collectAsStateWithLifecycle()
+        ExportDialog(
+            period = filter.label(), count = rangeTx.size,
+            onShare = { showExport = false; CsvExporter.share(ctx, CsvExporter.build(rangeTx)) },
+            onSave = {
+                showExport = false
+                val csv = CsvExporter.build(rangeTx)
+                if (CsvExporter.saveToDownloads(ctx, csv)) vm.postMessage("Saved to Downloads")
+                else CsvExporter.share(ctx, csv)          // Android 7-9: use the share sheet
+            },
+            onDismiss = { showExport = false }
+        )
+    }
     if (confirmSignOut) SignOutDialog(onDismiss = { confirmSignOut = false }, onConfirm = { confirmSignOut = false; onSignOut() })
 }
 
 @Composable
-internal fun MainMenu(expanded: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit, onReport: () -> Unit, onSignOut: () -> Unit) {
+internal fun MainMenu(expanded: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit, onExport: () -> Unit, onReport: () -> Unit, onSignOut: () -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(text = { Text("Settings") }, onClick = { onDismiss(); onSettings() })
+        DropdownMenuItem(text = { Text("Export transactions") }, onClick = { onDismiss(); onExport() })
         if (Features.CLOUD_FUNCTIONS)
             DropdownMenuItem(text = { Text("Send monthly report") }, onClick = { onDismiss(); onReport() })
         DropdownMenuItem(text = { Text("Sign out") }, onClick = { onDismiss(); onSignOut() })

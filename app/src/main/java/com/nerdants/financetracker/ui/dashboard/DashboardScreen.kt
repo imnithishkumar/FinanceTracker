@@ -15,10 +15,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -36,6 +36,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+private const val RECENT = 5
 private const val OVERALL_LABEL = "Overall (all categories)"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,10 +50,10 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
-    val ctx = LocalContext.current
 
     var showRangePicker by remember { mutableStateOf(false) }
     var showBudget by remember { mutableStateOf(false) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Transaction?>(null) }
 
     val exceeded = statuses.filter { it.exceeded }
@@ -83,11 +84,30 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         item {
             AppCard {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    LabeledAmount("Income", rangeTotals.income)
-                    LabeledAmount("Expenses", rangeTotals.expense)
+                    LabeledAmount("Income", rangeTotals.income, AppDesign.colors.income)
+                    LabeledAmount("Expenses", rangeTotals.expense, AppDesign.colors.expense)
                     LabeledAmount("Net", rangeTotals.balance)
                 }
             }
+        }
+
+        // ---- Latest transactions ----
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Latest transactions", style = MaterialTheme.typography.titleMedium)
+                if (rangeTx.size > RECENT) TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (showAll) "Show less" else "Show all (${rangeTx.size})")
+                }
+            }
+        }
+        if (rangeTx.isEmpty()) item { Text("No entries in this period. Tap Add to record one.") }
+        items(if (showAll) rangeTx else rangeTx.take(RECENT), key = { it.id }) { t ->
+            TxRow(
+                t,
+                accountName = accountNames[t.effectiveAccountId] ?: "Default account",
+                onEdit = { onEdit(t) },
+                onDelete = { deleteTarget = t }
+            )
         }
 
         // ---- Budget warnings ----
@@ -152,37 +172,6 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
                 }
             }
         }
-
-        // ---- Export ----
-        item {
-            AppCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Export (current range)", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppOutlinedButton(enabled = rangeTx.isNotEmpty(), onClick = {
-                            CsvExporter.share(ctx, CsvExporter.build(rangeTx))
-                        }) { Text("Share CSV") }
-                        AppOutlinedButton(enabled = rangeTx.isNotEmpty(), onClick = {
-                            val csv = CsvExporter.build(rangeTx)
-                            if (CsvExporter.saveToDownloads(ctx, csv)) vm.postMessage("Saved to Downloads")
-                            else CsvExporter.share(ctx, csv)   // Android 7-9: use share sheet
-                        }) { Text("Save to Downloads") }
-                    }
-                }
-            }
-        }
-
-        // ---- Transactions ----
-        item { Text("Transactions", style = MaterialTheme.typography.titleMedium) }
-        if (rangeTx.isEmpty()) item { Text("Nothing here yet. Use the Add tab.") }
-        items(rangeTx, key = { it.id }) { t ->
-            TxRow(
-                t,
-                accountName = accountNames[t.effectiveAccountId] ?: "Default account",
-                onEdit = { onEdit(t) },
-                onDelete = { deleteTarget = t }
-            )
-        }
     }
 
     // ---- Dialogs ----
@@ -225,10 +214,10 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
 }
 
 @Composable
-private fun LabeledAmount(label: String, value: Double) {
+private fun LabeledAmount(label: String, value: Double, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) {
     Column {
         Text(label, style = MaterialTheme.typography.labelSmall)
-        Text(Money.formatWhole(value), fontWeight = FontWeight.Bold)
+        Text(Money.formatWhole(value), fontWeight = FontWeight.Bold, color = color)
     }
 }
 
@@ -267,7 +256,7 @@ private fun TxRow(t: Transaction, accountName: String, onEdit: () -> Unit, onDel
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         (if (t.isInflow) "+" else "−") + Money.format(t.amount),
-                        color = if (t.isInflow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        color = if (t.isInflow) AppDesign.colors.income else AppDesign.colors.expense,
                         fontWeight = FontWeight.SemiBold
                     )
                     // entries owned by a debt are removed from the Debts tab (keeps balances consistent)

@@ -12,10 +12,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nerdants.financetracker.data.model.*
+import com.nerdants.financetracker.domain.finance.quickCategories
 import com.nerdants.financetracker.domain.finance.willOverdraw
 import com.nerdants.financetracker.ui.components.AddCategoryDialog
 import com.nerdants.financetracker.ui.components.ClickableField
@@ -35,6 +39,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val summaries by vm.accountSummaries.collectAsStateWithLifecycle()
     val editing by vm.editing.collectAsStateWithLifecycle()
+    val rows by vm.rows.collectAsStateWithLifecycle()
 
     var amount by rememberSaveable { mutableStateOf("") }
     var isIncome by rememberSaveable { mutableStateOf(false) }
@@ -47,6 +52,8 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
     var loadedEditId by rememberSaveable { mutableStateOf<String?>(null) }
     var showDate by remember { mutableStateOf(false) }
     var showNewCat by remember { mutableStateOf(false) }
+
+    val quick = remember(rows, categories, isIncome) { quickCategories(rows, categories, isIncome) }
 
     // Pre-fill the form when the user taps a transaction on the dashboard.
     LaunchedEffect(editing?.id) {
@@ -86,8 +93,14 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
     }
     val overdraws = selected != null && willOverdraw(parsed, isIncome, projected, selected.account.accountType.isCredit)
 
+    // A new entry starts with the amount: open the number pad straight away.
+    val amountFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { if (vm.editing.value == null) { amountFocus.requestFocus(); keyboard?.show() } }
+
+    Column(Modifier.fillMaxSize().imePadding()) {
     Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(if (editing != null) "Edit transaction" else "New transaction", style = MaterialTheme.typography.titleLarge)
@@ -103,7 +116,12 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
             label = { Text("Amount") }, singleLine = true, isError = amountErr != null,
             supportingText = { amountErr?.let { Text(it) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().focusRequester(amountFocus)
+        )
+
+        CategoryPicker(
+            quick = quick, all = categories, selected = category,
+            onSelect = { category = it }, onAddNew = { showNewCat = true }, isError = catErr
         )
 
         // ---- Account / card ----
@@ -126,13 +144,6 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
             )
         }
 
-        DropdownField(
-            label = "Category", value = category, options = categories,
-            onSelect = { category = it }, isError = catErr,
-            onAddNew = { showNewCat = true }
-        )
-        if (catErr) Text("Choose a category", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-
         if (goals.isNotEmpty()) {
             val none = "None"
             DropdownField(
@@ -153,6 +164,10 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
             label = { Text("Note (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth()
         )
 
+    }
+
+    // Always visible, also above the keyboard.
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppButton(
             onClick = {
                 submitted = true
@@ -173,6 +188,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
                 Text("Cancel edit")
             }
         }
+    }
     }
 
     if (showDate) {

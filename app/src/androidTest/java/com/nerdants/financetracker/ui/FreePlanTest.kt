@@ -39,7 +39,7 @@ class FreePlanTest {
 
     @Test fun menuHidesTheMonthlyReport() {
         var signedOut = false
-        show { MainMenu(expanded = true, onDismiss = {}, onSettings = {}, onReport = {}, onSignOut = { signedOut = true }) }
+        show { MainMenu(expanded = true, onDismiss = {}, onSettings = {}, onExport = {}, onReport = {}, onSignOut = { signedOut = true }) }
         rule.onNodeWithText("Settings").assertIsDisplayed()
         rule.onNodeWithText("Send monthly report").assertDoesNotExist()
         rule.onNodeWithText("Sign out").performClick()

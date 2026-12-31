@@ -12,12 +12,12 @@ import com.nerdants.financetracker.data.model.CategorySpend
 
 /** Solid category colors (values are always repeated as text in the legend). */
 val ChartPalette = listOf(
-    Color(0xFF7C5CFF), Color(0xFFFF5C7A), Color(0xFF00B894), Color(0xFFFFB020),
-    Color(0xFF2D9CFF), Color(0xFFFF7A45), Color(0xFFB04DFF), Color(0xFF1FC7D4),
-    Color(0xFF8BC34A), Color(0xFF8A8AA3)
+    Color(0xFF7C3CFF), Color(0xFFFF3D81), Color(0xFF00C48C), Color(0xFFFFB300),
+    Color(0xFF1E90FF), Color(0xFFFF6B2C), Color(0xFFC63DF5), Color(0xFF00C2D6),
+    Color(0xFF7ED321), Color(0xFF8A8AB8)
 )
 
-/** Dependency-free donut chart with flat segments and thin gaps. */
+/** Dependency-free donut chart with a glossy highlight along the ring. */
 @Composable
 fun DonutChart(data: List<CategorySpend>, modifier: Modifier = Modifier) {
     val total = data.sumOf { it.amount }.toFloat()
@@ -38,5 +38,12 @@ fun DonutChart(data: List<CategorySpend>, modifier: Modifier = Modifier) {
             )
             start += sweep
         }
+        // light catching the outer edge of the ring
+        val shine = stroke * 0.22f
+        val d2 = diameter + stroke * 0.46f
+        drawArc(
+            color = Color.White.copy(alpha = 0.30f), startAngle = 0f, sweepAngle = 360f, useCenter = false,
+            topLeft = Offset((size.width - d2) / 2f, (size.height - d2) / 2f), size = Size(d2, d2), style = Stroke(shine)
+        )
     }
 }

@@ -70,7 +70,7 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Solid progress bar (no gradient or glow, like the rest of the flat design). */
+/** Progress bar. */
 @Composable
 fun SolidProgress(fraction: Float, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
     val track = AppDesign.colors.inputFill

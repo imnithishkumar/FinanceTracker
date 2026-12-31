@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -18,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -26,10 +26,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 // =====================================================================================
-// Surfaces: solid fill + 1dp solid border. No shadow, blur, gradient or glow.
+// Surfaces: opaque gradient, bright top edge, coloured shadow (see Gloss.kt)
 // =====================================================================================
 
-/** [tint] is mixed into the surface color at 14% and the result is one solid color. */
+/** [tint] is mixed into the surface color. Tinted cards sit inside other cards, so they cast no shadow. */
 @Composable
 fun AppBox(
     modifier: Modifier = Modifier,
@@ -39,9 +39,13 @@ fun AppBox(
     content: @Composable BoxScope.() -> Unit
 ) {
     val c = AppDesign.colors
-    val base = if (strong) c.bar else c.card
-    val fill = tint?.copy(alpha = 0.14f)?.compositeOver(base) ?: base
-    Box(modifier.clip(shape).background(fill).border(1.dp, c.border, shape), content = content)
+    Box(
+        modifier.glossySurface(
+            shape, if (strong) c.bar else c.card, if (strong) c.barEnd else c.cardEnd,
+            elevation = if (tint == null) 6.dp else 0.dp, tint = tint
+        ),
+        content = content
+    )
 }
 
 /** Replacement for Material `Card { }`. */
@@ -62,7 +66,7 @@ fun AppCard(
 // Buttons, chips, fields
 // =====================================================================================
 
-/** Primary action: one solid color, dark text (AA). */
+/** Primary action: glossy accent with white text. */
 @Composable
 fun AppButton(
     onClick: () -> Unit,
@@ -70,18 +74,15 @@ fun AppButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    val c = AppDesign.colors
-    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
-            .defaultMinSize(minHeight = 40.dp)
-            .clip(shape)
-            .background(c.buttonFill.copy(alpha = if (enabled) 1f else 0.4f))
+            .defaultMinSize(minHeight = 48.dp)
+            .glossyAccent(RoundedCornerShape(16.dp), alpha = if (enabled) 1f else 0.4f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalContentColor provides c.onButton) {
+        CompositionLocalProvider(LocalContentColor provides OnAccent) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge) {
                 Row(
                     horizontalArrangement = Arrangement.Center,
@@ -115,6 +116,7 @@ fun AppOutlinedButton(
     )
 }
 
+/** Single-choice chip. The selected one is a glossy accent pill, so it is obvious in both themes. */
 @Composable
 fun AppFilterChip(
     selected: Boolean,
@@ -123,23 +125,22 @@ fun AppFilterChip(
     modifier: Modifier = Modifier
 ) {
     val c = AppDesign.colors
-    val cs = MaterialTheme.colorScheme
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = label,
-        modifier = modifier,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = c.inputFill,
-            labelColor = cs.onSurface,
-            selectedContainerColor = cs.primary,          // solid, so the active chip is obvious in both themes
-            selectedLabelColor = cs.onPrimary
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true, selected = selected,
-            borderColor = c.outline, selectedBorderColor = cs.primary
-        )
-    )
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier
+            .minimumInteractiveComponentSize()
+            .then(
+                if (selected) Modifier.glossyAccent(shape)
+                else Modifier.clip(shape).background(c.inputFill).border(1.dp, c.outline, shape)
+            )
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        CompositionLocalProvider(LocalContentColor provides if (selected) OnAccent else MaterialTheme.colorScheme.onSurface) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge, label)
+        }
+    }
 }
 
 /** Replacement for `OutlinedTextField` (covers the parameters this app uses). */
@@ -189,14 +190,13 @@ fun AppTextField(
 }
 
 // =====================================================================================
-// Dialogs: solid panel on the standard dim scrim
+// Dialogs: glossy panel on the standard dim scrim
 // =====================================================================================
 
 @Composable
 fun AppPanel(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val c = AppDesign.colors
-    val shape = RoundedCornerShape(28.dp)
-    Box(modifier.clip(shape).background(c.bar).border(1.dp, c.border, shape), content = content)
+    Box(modifier.glossySurface(RoundedCornerShape(28.dp), c.bar, c.barEnd, elevation = 12.dp), content = content)
 }
 
 /**
