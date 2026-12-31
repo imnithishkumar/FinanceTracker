@@ -37,6 +37,7 @@ import com.nerdants.financetracker.data.model.Totals
 import com.nerdants.financetracker.data.model.isDebtLinked
 import com.nerdants.financetracker.ui.capture.CaptureScreen
 import com.nerdants.financetracker.ui.design.*
+import com.nerdants.financetracker.Features
 import com.nerdants.financetracker.FinanceApp
 import com.nerdants.financetracker.data.model.Goal
 import com.nerdants.financetracker.domain.finance.Reminders
@@ -117,14 +118,10 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
                         ),
                         actions = {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Settings") },
-                                    onClick = { menu = false; showSettings = true })
-                                DropdownMenuItem(text = { Text("Send monthly report") },
-                                    onClick = { menu = false; vm.sendMonthlyReport() })
-                                DropdownMenuItem(text = { Text("Sign out") },
-                                    onClick = { menu = false; onSignOut() })
-                            }
+                            MainMenu(
+                                expanded = menu, onDismiss = { menu = false },
+                                onSettings = { showSettings = true }, onReport = { vm.sendMonthlyReport() }, onSignOut = onSignOut
+                            )
                         }
                     )
                     // Money summary is pinned on every finance screen; hidden on the unrelated Habits tab.
@@ -194,6 +191,16 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     }
 
     if (showSettings) SettingsDialog(onDismiss = { showSettings = false })
+}
+
+@Composable
+internal fun MainMenu(expanded: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit, onReport: () -> Unit, onSignOut: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text("Settings") }, onClick = { onDismiss(); onSettings() })
+        if (Features.CLOUD_FUNCTIONS)
+            DropdownMenuItem(text = { Text("Send monthly report") }, onClick = { onDismiss(); onReport() })
+        DropdownMenuItem(text = { Text("Sign out") }, onClick = { onDismiss(); onSignOut() })
+    }
 }
 
 @Composable

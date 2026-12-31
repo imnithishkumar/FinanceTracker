@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nerdants.financetracker.Features
 import com.nerdants.financetracker.util.Validators
 
 @Composable
@@ -45,7 +46,7 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
             when (state.step) {
                 ForgotStep.EMAIL -> {
                     val err = if (submitted) Validators.emailError(email) else null
-                    Text("Enter your registered email and we'll send a 6-digit code.")
+                    Text("Enter your registered email and we'll send you " + (if (Features.CLOUD_FUNCTIONS) "a 6-digit code." else "a link to set a new password."))
                     AppTextField(
                         value = email, onValueChange = { email = it }, singleLine = true,
                         label = { Text("Email") }, isError = err != null,
@@ -54,14 +55,20 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
                         modifier = Modifier.fillMaxWidth()
                     )
                     Message(state)
-                    AppButton(
-                        onClick = { submitted = true; if (Validators.emailError(email) == null) vm.requestOtp(email) },
-                        enabled = !state.loading, modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) { Busy(state.loading, "Send OTP") }
-                    AppOutlinedButton(
-                        onClick = { submitted = true; if (Validators.emailError(email) == null) vm.sendResetLink(email) },
-                        enabled = !state.loading, modifier = Modifier.fillMaxWidth()
-                    ) { Text("Email me a reset link instead (free plan)") }
+                    val sendLink = { submitted = true; if (Validators.emailError(email) == null) vm.sendResetLink(email) }
+                    if (Features.CLOUD_FUNCTIONS) {
+                        AppButton(
+                            onClick = { submitted = true; if (Validators.emailError(email) == null) vm.requestOtp(email) },
+                            enabled = !state.loading, modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Busy(state.loading, "Send OTP") }
+                        AppOutlinedButton(
+                            onClick = sendLink, enabled = !state.loading, modifier = Modifier.fillMaxWidth()
+                        ) { Text("Email me a reset link instead") }
+                    } else {
+                        AppButton(
+                            onClick = sendLink, enabled = !state.loading, modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Busy(state.loading, "Email me a reset link") }
+                    }
                 }
 
                 ForgotStep.OTP -> {
