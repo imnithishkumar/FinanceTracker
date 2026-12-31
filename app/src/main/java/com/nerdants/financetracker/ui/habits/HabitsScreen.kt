@@ -120,7 +120,8 @@ private fun DashboardContent(data: DashboardData, vm: HabitsViewModel, onAdd: ()
         }
 
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Oldest day first, so open scrolled to the end where Today is.
+            Row(Modifier.horizontalScroll(rememberScrollState(Int.MAX_VALUE)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (6 downTo 0).map { data.today.minusDays(it.toLong()) }.forEach { day ->
                     AppFilterChip(
                         selected = day == data.focusDate,

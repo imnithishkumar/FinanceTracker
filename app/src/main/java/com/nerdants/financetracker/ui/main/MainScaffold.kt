@@ -6,6 +6,7 @@ package com.nerdants.financetracker.ui.main
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -26,14 +27,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nerdants.financetracker.data.model.Totals
 import com.nerdants.financetracker.data.model.isDebtLinked
 import com.nerdants.financetracker.ui.capture.CaptureScreen
 import com.nerdants.financetracker.ui.design.*
@@ -60,7 +57,6 @@ import com.nerdants.financetracker.work.ReminderPrefs
 import androidx.fragment.app.FragmentActivity
 import com.nerdants.financetracker.ui.theme.LocalThemeController
 import com.nerdants.financetracker.ui.theme.ThemeMode
-import com.nerdants.financetracker.util.Money
 
 private const val TAB_DASHBOARD = 0
 private const val TAB_ADD = 1
@@ -68,7 +64,6 @@ private const val TAB_ACCOUNTS = 2
 private const val TAB_DEBTS = 3
 private const val TAB_HABITS = 4
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     val ctx = LocalContext.current
@@ -85,9 +80,22 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(TAB_DASHBOARD) }
     var menu by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    val load by vm.loadState.collectAsStateWithLifecycle()
+    val deletedBudget by vm.deletedBudget.collectAsStateWithLifecycle()
+
+    // Back goes to the Dashboard first and only then leaves the app. Screens with their own Back step (People) win over this.
+    BackHandler(enabled = tab != TAB_DASHBOARD) { tab = TAB_DASHBOARD }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.clearMessage() } }
+    LaunchedEffect(deletedBudget) {
+        deletedBudget?.let { b ->
+            val result = snackbar.showSnackbar("Budget removed", actionLabel = "Undo", duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) vm.undoDeleteBudget(b)
+            vm.clearDeletedBudget(b)
+        }
+    }
     LaunchedEffect(plannerMessage) { plannerMessage?.let { snackbar.showSnackbar(it); planner.clearMessage() } }
     LaunchedEffect(Unit) { habitsVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(Unit) { contactsVm.messages.collect { snackbar.showSnackbar(it) } }
@@ -107,25 +115,14 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
                 shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
                 strong = true
             ) {
-                Column {
-                    TopAppBar(
-                        title = { Text("Finance Tracker") },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = Color.Transparent,
-                            titleContentColor = cs.onSurface,
-                            actionIconContentColor = cs.onSurface
-                        ),
-                        actions = {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
-                            MainMenu(
-                                expanded = menu, onDismiss = { menu = false },
-                                onSettings = { showSettings = true }, onReport = { vm.sendMonthlyReport() }, onSignOut = onSignOut
-                            )
-                        }
-                    )
-                    // Money summary is pinned on every finance screen; hidden on the unrelated Habits tab.
-                    if (tab != TAB_HABITS) SummaryRow(totals)
+                MainHeader(balance = if (tab == TAB_HABITS) null else totals.balance, load = load) {
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
+                        MainMenu(
+                            expanded = menu, onDismiss = { menu = false },
+                            onSettings = { showSettings = true }, onReport = { vm.sendMonthlyReport() }, onSignOut = { confirmSignOut = true }
+                        )
+                    }
                 }
             }
         },
@@ -170,7 +167,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                TAB_DASHBOARD -> DashboardHost(vm, onEdit = { t ->
+                TAB_DASHBOARD -> LoadGate(load, vm::retryLoad) { DashboardHost(vm, onEdit = { t ->
                     if (t.isDebtLinked) {
                         // debt entries are managed on the Debts tab so balances and debt records stay in sync
                         vm.postMessage("This entry belongs to a debt. Manage it on the Debts tab.")
@@ -178,10 +175,10 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
                     } else {
                         vm.startEdit(t); tab = TAB_ADD
                     }
-                })
+                }) }
                 TAB_ADD -> CaptureScreen(vm, goals)
-                TAB_ACCOUNTS -> MoneyHost(vm, planner)
-                TAB_DEBTS -> DebtsHost(vm, contactsVm)
+                TAB_ACCOUNTS -> LoadGate(load, vm::retryLoad) { MoneyHost(vm, planner) }
+                TAB_DEBTS -> LoadGate(load, vm::retryLoad) { DebtsHost(vm, contactsVm) }
                 else -> Column(Modifier.fillMaxSize()) {
                     MoneyHabitsCard(vm, planner)
                     Box(Modifier.weight(1f)) { HabitsScreen(habitsVm) }
@@ -191,6 +188,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     }
 
     if (showSettings) SettingsDialog(onDismiss = { showSettings = false })
+    if (confirmSignOut) SignOutDialog(onDismiss = { confirmSignOut = false }, onConfirm = { confirmSignOut = false; onSignOut() })
 }
 
 @Composable
@@ -280,31 +278,4 @@ private fun SettingsDialog(onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
     )
-}
-
-@Composable
-private fun SummaryRow(t: Totals) {
-    val c = AppDesign.colors
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SummaryCard("Income", t.income, c.income, c.income, Modifier.weight(1f))
-        SummaryCard("Expenses", t.expense, c.expense, c.expense, Modifier.weight(1f))
-        val balanceColor = if (t.balance < 0) c.expense else MaterialTheme.colorScheme.onSurface
-        SummaryCard("Balance", t.balance, MaterialTheme.colorScheme.primary, balanceColor, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun SummaryCard(label: String, value: Double, tint: Color, valueColor: Color, modifier: Modifier) {
-    AppCard(modifier, tint = tint) {
-        Column(Modifier.padding(10.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                Money.formatWhole(value), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, color = valueColor
-            )
-        }
-    }
 }

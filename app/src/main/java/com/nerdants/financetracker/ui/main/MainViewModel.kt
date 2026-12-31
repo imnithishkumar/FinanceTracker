@@ -11,6 +11,8 @@ import com.nerdants.financetracker.data.model.*
 import com.nerdants.financetracker.data.repository.FinanceRepository
 import com.nerdants.financetracker.domain.finance.TxRow
 import com.nerdants.financetracker.util.DateFilter
+import com.nerdants.financetracker.util.LiveLoads
+import com.nerdants.financetracker.util.LoadState
 import com.nerdants.financetracker.util.Money
 import com.nerdants.financetracker.util.NotificationHelper
 import com.nerdants.financetracker.util.toFriendlyMessage
@@ -44,8 +46,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         stateIn(viewModelScope, SharingStarted.Eagerly, initial)
 
     // ---- Source streams (Firestore, real-time, offline-aware) ----
-    val transactions: StateFlow<List<Transaction>> = repo.transactions(uid)
-        .catch { _message.value = it.toFriendlyMessage(); emit(emptyList()) }
+    private val loads = LiveLoads(setOf("transactions", "accounts")) { _message.value = it.toFriendlyMessage() }
+    /** READY once transactions and accounts have arrived. Until then no amounts may be shown. */
+    val loadState: StateFlow<LoadState> = loads.state.share(LoadState.LOADING)
+    fun retryLoad() = loads.retry()
+
+    val transactions: StateFlow<List<Transaction>> = loads.watch("transactions") { repo.transactions(uid) }
         .share(emptyList())
 
     /** Framework-free copy of the transactions for search, trends, goals and streaks. */
@@ -61,8 +67,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .share(emptyList())
 
     /** Stored accounts, plus the virtual default account until the user edits it (then it is stored). */
-    val accounts: StateFlow<List<Account>> = repo.accounts(uid)
-        .catch { _message.value = it.toFriendlyMessage(); emit(emptyList()) }
+    val accounts: StateFlow<List<Account>> = loads.watch("accounts") { repo.accounts(uid) }
         .map { stored ->
             val withDefault = if (stored.any { it.id == DEFAULT_ACCOUNT_ID }) stored else listOf(DEFAULT_ACCOUNT) + stored
             withDefault.sortedWith(compareBy({ it.id != DEFAULT_ACCOUNT_ID }, { it.name.lowercase() }))
@@ -236,7 +241,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addCategory(name: String) = repo.addCategory(uid, name, onError)
     fun setBudget(category: String?, limit: Double) = repo.setBudget(uid, category, limit, onError)
-    fun deleteBudget(id: String) = repo.deleteBudget(uid, id, onError)
+
+    /** The budget just deleted, offered for Undo. */
+    private val _deletedBudget = MutableStateFlow<Budget?>(null)
+    val deletedBudget: StateFlow<Budget?> = _deletedBudget.asStateFlow()
+    fun deleteBudget(id: String) {
+        _deletedBudget.value = budgets.value.firstOrNull { it.id == id }
+        repo.deleteBudget(uid, id, onError)
+    }
+    fun undoDeleteBudget(b: Budget) = setBudget(b.category.ifBlank { null }, b.limit)
+    fun clearDeletedBudget(b: Budget) { _deletedBudget.compareAndSet(b, null) }
 
     fun saveAccount(id: String?, name: String, type: AccountType, openingBalance: Double) =
         repo.saveAccount(uid, id, name.trim(), type, openingBalance, onError)

@@ -132,8 +132,8 @@ fun AppFilterChip(
         colors = FilterChipDefaults.filterChipColors(
             containerColor = c.inputFill,
             labelColor = cs.onSurface,
-            selectedContainerColor = cs.primaryContainer,
-            selectedLabelColor = cs.onPrimaryContainer
+            selectedContainerColor = cs.primary,          // solid, so the active chip is obvious in both themes
+            selectedLabelColor = cs.onPrimary
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true, selected = selected,
@@ -199,7 +199,10 @@ fun AppPanel(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
     Box(modifier.clip(shape).background(c.bar).border(1.dp, c.border, shape), content = content)
 }
 
-/** Replacement for Material `AlertDialog` (same parameter names). */
+/**
+ * Replacement for Material `AlertDialog` (same parameter names). A dialog with a Cancel button closes only through its
+ * buttons or Back: a stray tap outside must not throw away a half-filled form.
+ */
 @Composable
 fun AppAlertDialog(
     onDismissRequest: () -> Unit,
@@ -209,7 +212,7 @@ fun AppAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null
 ) {
-    Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = dismissButton == null)) {
         AppPanel(modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.padding(24.dp)) {

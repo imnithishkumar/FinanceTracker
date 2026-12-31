@@ -224,6 +224,7 @@ private fun DebtCard(
                 progress = { (d.paid / d.debt.amount).toFloat().coerceIn(0f, 1f) },
                 color = cs.primary,
                 trackColor = cs.onSurface.copy(alpha = 0.14f),
+                drawStopIndicator = {},
                 modifier = Modifier.fillMaxWidth()
             )
             Text(

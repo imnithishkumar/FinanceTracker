@@ -16,6 +16,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nerdants.financetracker.data.model.*
+import com.nerdants.financetracker.domain.finance.willOverdraw
 import com.nerdants.financetracker.ui.components.AddCategoryDialog
 import com.nerdants.financetracker.ui.components.ClickableField
 import com.nerdants.financetracker.ui.components.DropdownField
@@ -83,7 +84,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
         if (parsed != null) b += if (isIncome) parsed else -parsed
         b
     }
-    val overdraws = projected != null && projected < 0 && selected?.account?.accountType?.isCredit == false
+    val overdraws = selected != null && willOverdraw(parsed, isIncome, projected, selected.account.accountType.isCredit)
 
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),

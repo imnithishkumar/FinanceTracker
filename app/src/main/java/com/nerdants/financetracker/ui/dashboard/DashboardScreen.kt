@@ -83,9 +83,9 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         item {
             AppCard {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    LabeledAmount("Income (range)", rangeTotals.income)
-                    LabeledAmount("Expenses (range)", rangeTotals.expense)
-                    LabeledAmount("Net (range)", rangeTotals.balance)
+                    LabeledAmount("Income", rangeTotals.income)
+                    LabeledAmount("Expenses", rangeTotals.expense)
+                    LabeledAmount("Net", rangeTotals.balance)
                 }
             }
         }
@@ -245,6 +245,7 @@ private fun BudgetRow(s: BudgetStatus, onDelete: () -> Unit) {
             progress = { s.fraction.coerceIn(0f, 1f) },
             color = if (s.exceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+            drawStopIndicator = {},
             modifier = Modifier.fillMaxWidth()
         )
     }

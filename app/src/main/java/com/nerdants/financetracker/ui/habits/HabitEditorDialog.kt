@@ -58,7 +58,7 @@ fun HabitEditorDialog(
     onDelete: ((String) -> Unit)?
 ) {
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
-    var iconKey by remember { mutableStateOf(initial?.iconKey ?: "check") }
+    var iconKey by remember { mutableStateOf(HabitStyle.iconKey(initial?.iconKey)) }
     var color by remember { mutableIntStateOf(initial?.colorArgb ?: HabitStyle.colors.first()) }
     var type by remember { mutableStateOf(initial?.schedule?.type ?: FrequencyType.DAILY) }
     var days by remember { mutableStateOf(initial?.schedule?.days ?: setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)) }
