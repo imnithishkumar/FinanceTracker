@@ -126,14 +126,13 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
         bottomBar = {
             AppBox(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                strong = true
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
                 NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
                     val itemColors = NavigationBarItemDefaults.colors(
                         selectedIconColor = c.onAccent,
                         selectedTextColor = cs.onSurface,
-                        indicatorColor = c.accent[1],
+                        indicatorColor = c.accent,
                         unselectedIconColor = cs.onSurfaceVariant,
                         unselectedTextColor = cs.onSurfaceVariant
                     )

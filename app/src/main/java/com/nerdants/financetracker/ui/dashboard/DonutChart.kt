@@ -17,7 +17,7 @@ val ChartPalette = listOf(
     Color(0xFF7ED321), Color(0xFF8A8AB8)
 )
 
-/** Dependency-free donut chart with a glossy highlight along the ring. */
+/** Dependency-free donut chart. */
 @Composable
 fun DonutChart(data: List<CategorySpend>, modifier: Modifier = Modifier) {
     val total = data.sumOf { it.amount }.toFloat()
@@ -38,12 +38,5 @@ fun DonutChart(data: List<CategorySpend>, modifier: Modifier = Modifier) {
             )
             start += sweep
         }
-        // light catching the outer edge of the ring
-        val shine = stroke * 0.22f
-        val d2 = diameter + stroke * 0.46f
-        drawArc(
-            color = Color.White.copy(alpha = 0.30f), startAngle = 0f, sweepAngle = 360f, useCenter = false,
-            topLeft = Offset((size.width - d2) / 2f, (size.height - d2) / 2f), size = Size(d2, d2), style = Stroke(shine)
-        )
     }
 }

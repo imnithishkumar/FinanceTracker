@@ -15,7 +15,7 @@ import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.util.LoadState
 import com.nerdants.financetracker.util.Money
 
-/** Glossy balance card at the top. [balance] == null shows the app name (Habits tab). Grows with the font size. */
+/** Balance card at the top. [balance] == null shows the app name (Habits tab). Grows with the font size. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainHeader(balance: Double?, load: LoadState, actions: @Composable () -> Unit) {
@@ -23,7 +23,7 @@ internal fun MainHeader(balance: Double?, load: LoadState, actions: @Composable 
         Row(
             Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
                 .padding(horizontal = 12.dp, vertical = 6.dp)
-                .glossyAccent(RoundedCornerShape(22.dp))
+                .solidAccent(RoundedCornerShape(22.dp))
                 .heightIn(min = 64.dp).padding(start = 18.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

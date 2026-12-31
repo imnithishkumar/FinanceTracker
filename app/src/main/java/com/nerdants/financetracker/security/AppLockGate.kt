@@ -2,6 +2,7 @@
 package com.nerdants.financetracker.security
 
 import android.view.WindowManager
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +23,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nerdants.financetracker.ui.design.AppButton
-import com.nerdants.financetracker.ui.design.appBackdrop
+import com.nerdants.financetracker.ui.design.AppDesign
 
 /** The lock state must be shared by the gate (MainActivity) and the settings screen: both use the ACTIVITY as owner. */
 @Composable
@@ -77,7 +78,7 @@ fun AppLockGate(content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics { } else Modifier)) { content() }
         if (locked) {
             Column(
-                Modifier.fillMaxSize().appBackdrop()
+                Modifier.fillMaxSize().background(AppDesign.colors.background)
                     .pointerInput(Unit) { detectTapGestures { } }          // swallow every touch
                     .padding(32.dp),
                 verticalArrangement = Arrangement.Center,

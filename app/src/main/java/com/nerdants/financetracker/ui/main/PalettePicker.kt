@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nerdants.financetracker.ui.design.AppDesign
 import com.nerdants.financetracker.ui.design.AppPalette
-import com.nerdants.financetracker.ui.design.glossyAccent
+import com.nerdants.financetracker.ui.design.solidAccent
 
 private const val PER_ROW = 4
 
@@ -52,7 +52,7 @@ private fun Swatch(p: AppPalette, selected: Boolean, dark: Boolean, modifier: Mo
     ) {
         Box(
             Modifier.size(48.dp).then(if (selected) Modifier.border(2.dp, c.accentText, CircleShape) else Modifier)
-                .padding(4.dp).fillMaxSize().glossyAccent(CircleShape, accent = tone.accent),
+                .padding(4.dp).fillMaxSize().solidAccent(CircleShape, accent = tone.accent),
             contentAlignment = Alignment.Center
         ) { if (selected) Icon(Icons.Default.Check, null, tint = tone.onAccent) }
         Text(

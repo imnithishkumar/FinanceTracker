@@ -5,14 +5,13 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.nerdants.financetracker.ui.design.AppColors
 import com.nerdants.financetracker.ui.design.AppPalette
-import com.nerdants.financetracker.ui.design.GLOSS_AT_TEXT
 import com.nerdants.financetracker.ui.design.TINT
 import com.nerdants.financetracker.ui.theme.schemeOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Every palette, light and dark: WCAG AA is 4.5:1 for text and 3:1 for outlines, gloss included. */
+/** Every palette, light and dark: WCAG AA is 4.5:1 for text and 3:1 for outlines. */
 class ThemeContrastTest {
     private fun contrast(a: Color, b: Color): Float {
         val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
@@ -26,17 +25,10 @@ class ThemeContrastTest {
         block("${p.label} light", p.light); block("${p.label} dark", p.dark)
     }
 
-    private fun AppColors.surfaces() = listOf(card, cardEnd).flatMap { listOf(it, Color.White.copy(alpha = sheen).compositeOver(it)) }
-
-    @Test fun textOnGlossyAccent() = everyTone { name, c ->
-        c.accent.forEach {
-            check("$name text on accent", c.onAccent, it)
-            check("$name text on glossy accent", c.onAccent, Color.White.copy(alpha = GLOSS_AT_TEXT).compositeOver(it))
-        }
-    }
+    @Test fun textOnTheAccent() = everyTone { name, c -> check("$name text on accent", c.onAccent, c.accent) }
 
     @Test fun textOnCards() = everyTone { name, c ->
-        for (s in c.surfaces()) {
+        for (s in listOf(c.card, c.inputFill)) {
             check("$name text", c.text, s); check("$name muted", c.muted, s); check("$name accent", c.accentText, s)
             for ((k, v) in mapOf("income" to c.income, "expense" to c.expense, "warning" to c.warning)) {
                 val tinted = v.copy(alpha = TINT).compositeOver(s)
@@ -46,9 +38,8 @@ class ThemeContrastTest {
     }
 
     @Test fun textOnTheBackdrop() = everyTone { name, c ->
-        for (b in listOf(c.background, c.backgroundEnd, c.glowA.copy(alpha = 0.38f).compositeOver(c.background), c.glowB.copy(alpha = 0.24f).compositeOver(c.background))) {
-            check("$name text on backdrop", c.text, b); check("$name muted on backdrop", c.muted, b)
-        }
+        check("$name text on backdrop", c.text, c.background); check("$name muted on backdrop", c.muted, c.background)
+        check("$name accent on backdrop", c.accentText, c.background)
         check("$name outline", c.outline, c.inputFill, 3f)
     }
 

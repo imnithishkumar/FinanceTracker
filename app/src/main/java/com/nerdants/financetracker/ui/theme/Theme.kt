@@ -23,23 +23,23 @@ internal fun schemeOf(c: AppColors): ColorScheme {
     val base = if (c.isDark) darkColorScheme() else lightColorScheme()
     fun soft(color: Color, share: Float) = color.copy(alpha = share).compositeOver(c.card)
     val container = soft(c.accentText, if (c.isDark) 0.28f else 0.18f)
-    val on = if (c.isDark) c.backgroundEnd else Color.White        // text on the strong, single-colour fills
+    val on = if (c.isDark) c.background else Color.White        // text on the strong, single-colour fills
     return base.copy(
         primary = c.accentText, onPrimary = on, primaryContainer = container, onPrimaryContainer = c.text,
         secondary = c.income, onSecondary = on, secondaryContainer = container, onSecondaryContainer = c.text,
         tertiary = c.expense, onTertiary = on, tertiaryContainer = soft(c.expense, 0.2f), onTertiaryContainer = c.text,
         error = c.expense, onError = on, errorContainer = soft(c.expense, 0.2f), onErrorContainer = c.text,
-        background = c.backgroundEnd, onBackground = c.text,
+        background = c.background, onBackground = c.text,
         surface = c.card, onSurface = c.text,
         surfaceVariant = soft(c.accentText, if (c.isDark) 0.14f else 0.08f), onSurfaceVariant = c.muted,
         surfaceTint = Color.Transparent, outline = c.outline, outlineVariant = c.border,
-        surfaceContainerLowest = c.cardEnd, surfaceContainerLow = c.cardEnd, surfaceContainer = c.card,
+        surfaceContainerLowest = c.card, surfaceContainerLow = c.card, surfaceContainer = c.card,
         surfaceContainerHigh = c.card, surfaceContainerHighest = soft(c.accentText, 0.12f)
     )
 }
 
 /**
- * Vibrant glossy theme. Material You dynamic color is intentionally NOT used so the brand palette
+ * Solid-colour theme. Material You dynamic color is intentionally NOT used so the brand palette
  * and the contrast ratios stay predictable.
  */
 @Composable

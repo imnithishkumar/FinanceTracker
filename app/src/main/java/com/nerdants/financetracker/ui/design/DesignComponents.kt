@@ -26,7 +26,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 // =====================================================================================
-// Surfaces: opaque gradient, bright top edge, coloured shadow (see Gloss.kt)
+// Surfaces: one solid colour, thin edge, soft shadow (see Gloss.kt)
 // =====================================================================================
 
 /** [tint] is mixed into the surface color. Tinted cards sit inside other cards, so they cast no shadow. */
@@ -34,16 +34,11 @@ import androidx.compose.ui.window.DialogProperties
 fun AppBox(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(20.dp),
-    strong: Boolean = false,
     tint: Color? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val c = AppDesign.colors
     Box(
-        modifier.glossySurface(
-            shape, if (strong) c.bar else c.card, if (strong) c.barEnd else c.cardEnd,
-            elevation = if (tint == null) 6.dp else 0.dp, tint = tint
-        ),
+        modifier.solidSurface(shape, elevation = if (tint == null) 2.dp else 0.dp, tint = tint),
         content = content
     )
 }
@@ -66,7 +61,7 @@ fun AppCard(
 // Buttons, chips, fields
 // =====================================================================================
 
-/** Primary action: glossy accent. */
+/** Primary action: solid accent. */
 @Composable
 fun AppButton(
     onClick: () -> Unit,
@@ -77,7 +72,7 @@ fun AppButton(
     Box(
         modifier
             .defaultMinSize(minHeight = 48.dp)
-            .glossyAccent(RoundedCornerShape(16.dp), alpha = if (enabled) 1f else 0.4f)
+            .solidAccent(RoundedCornerShape(16.dp), alpha = if (enabled) 1f else 0.4f)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
@@ -116,7 +111,7 @@ fun AppOutlinedButton(
     )
 }
 
-/** Single-choice chip. The selected one is a glossy accent pill, so it is obvious in both themes. */
+/** Single-choice chip. The selected one is a solid accent pill, so it is obvious in both themes. */
 @Composable
 fun AppFilterChip(
     selected: Boolean,
@@ -130,7 +125,7 @@ fun AppFilterChip(
         modifier
             .minimumInteractiveComponentSize()
             .then(
-                if (selected) Modifier.glossyAccent(shape)
+                if (selected) Modifier.solidAccent(shape)
                 else Modifier.clip(shape).background(c.inputFill).border(1.dp, c.outline, shape)
             )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
@@ -190,13 +185,12 @@ fun AppTextField(
 }
 
 // =====================================================================================
-// Dialogs: glossy panel on the standard dim scrim
+// Dialogs: solid panel on the standard dim scrim
 // =====================================================================================
 
 @Composable
 fun AppPanel(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val c = AppDesign.colors
-    Box(modifier.glossySurface(RoundedCornerShape(28.dp), c.bar, c.barEnd, elevation = 12.dp), content = content)
+    Box(modifier.solidSurface(RoundedCornerShape(28.dp), elevation = 12.dp), content = content)
 }
 
 /**
