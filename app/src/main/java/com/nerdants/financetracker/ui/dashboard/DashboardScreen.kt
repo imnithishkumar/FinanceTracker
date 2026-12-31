@@ -82,7 +82,7 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
 
         // ---- Range totals ----
         item {
-            AppCard {
+            AppCard(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     LabeledAmount("Income", rangeTotals.income, AppDesign.colors.income)
                     LabeledAmount("Expenses", rangeTotals.expense, AppDesign.colors.expense)
@@ -113,7 +113,7 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         // ---- Budget warnings ----
         if (exceeded.isNotEmpty()) {
             item {
-                AppCard(tint = MaterialTheme.colorScheme.error) {
+                AppCard(Modifier.fillMaxWidth(), tint = MaterialTheme.colorScheme.error) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error)
@@ -129,7 +129,7 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
 
         // ---- Budgets ----
         item {
-            AppCard {
+            AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
@@ -144,14 +144,14 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
 
         // ---- Expense breakdown ----
         item {
-            AppCard {
+            AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Expenses by category", style = MaterialTheme.typography.titleMedium)
                     if (breakdown.isEmpty()) {
                         Text("No expenses in this range.")
                     } else {
                         val top = breakdown.first()
-                        AppCard(tint = MaterialTheme.colorScheme.tertiary) {
+                        AppCard(Modifier.fillMaxWidth(), tint = MaterialTheme.colorScheme.tertiary) {
                             Text(
                                 "Highest spending: ${top.category} — ${Money.format(top.amount)} (${(top.amount / totalSpent * 100).toInt()}%)",
                                 Modifier.padding(12.dp), fontWeight = FontWeight.SemiBold

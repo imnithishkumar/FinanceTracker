@@ -75,7 +75,7 @@ private fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> U
     val negative = s.balance < 0
     val owed = type.isCredit && negative          // credit card: negative balance = amount owed
 
-    AppCard {
+    AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
