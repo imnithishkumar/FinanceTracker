@@ -107,9 +107,8 @@ class PlannerViewModel(
         note: String, frequency: Frequency, start: LocalDate, end: LocalDate?, remind: Boolean
     ) {
         if (end != null && end.isBefore(start)) { _message.value = "The end date can't be before the start date"; return }
-        // Changing the start date or frequency re-bases the schedule: forget what was generated so nothing is skipped or doubled.
-        val rebased = existing != null && (existing.startDate != start.toString() || existing.frequency != frequency.name)
-        val last = if (existing == null || rebased) null else existing.toSpec()?.lastGenerated
+        // Past entries are kept, so a changed schedule only adds entries from today on (see Recurrence.lastGeneratedAfterEdit).
+        val last = existing?.toSpec()?.let { Recurrence.lastGeneratedAfterEdit(it, start, frequency, LocalDate.now()) }
         repo.saveRecurring(
             uid, existing?.id, title.trim(), amount, type, category.trim(), accountId, note.trim(), frequency.name,
             start, end, last, existing?.active ?: true, remind, onError

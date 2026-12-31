@@ -48,20 +48,22 @@ exports.requestPasswordOtp = onCall(async (request) => {
   }
 
   const ref = db.collection("passwordOtps").doc(user.uid);
-  const existing = await ref.get();
-  if (existing.exists && Date.now() - existing.data().createdAt.toMillis() < OTP_RESEND_COOLDOWN_MS) {
-    return { ok: true }; // silently rate-limit
-  }
-
   const otp = crypto.randomInt(0, 1000000).toString().padStart(6, "0");
   const salt = crypto.randomBytes(16).toString("hex");
-  await ref.set({
-    codeHash: sha256(`${salt}:${otp}`),
-    salt,
-    attempts: 0,
-    createdAt: admin.firestore.Timestamp.now(),
-    expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + OTP_TTL_MS),
+  // Check the cooldown and store the new code in one transaction, so parallel requests cannot both pass the check.
+  const created = await db.runTransaction(async (tx) => {
+    const existing = await tx.get(ref);
+    if (existing.exists && Date.now() - existing.data().createdAt.toMillis() < OTP_RESEND_COOLDOWN_MS) return false;
+    tx.set(ref, {
+      codeHash: sha256(`${salt}:${otp}`),
+      salt,
+      attempts: 0,
+      createdAt: admin.firestore.Timestamp.now(),
+      expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + OTP_TTL_MS),
+    });
+    return true;
   });
+  if (!created) return { ok: true }; // silently rate-limit
 
   await queueMail(
     email,
@@ -92,10 +94,8 @@ exports.resetPasswordWithOtp = onCall(async (request) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return null;
     const d = snap.data();
-    if (d.expiresAt.toMillis() < Date.now() || d.attempts >= OTP_MAX_ATTEMPTS) {
-      tx.delete(ref);
-      return null;
-    }
+    // Keep the used-up record: it carries createdAt, which the resend cooldown needs. The next code replaces it.
+    if (d.expiresAt.toMillis() < Date.now() || d.attempts >= OTP_MAX_ATTEMPTS) return null;
     tx.update(ref, { attempts: admin.firestore.FieldValue.increment(1) });
     return d;
   });

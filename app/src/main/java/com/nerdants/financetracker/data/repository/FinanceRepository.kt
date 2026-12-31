@@ -10,13 +10,13 @@ import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Source
 import com.nerdants.financetracker.data.model.*
+import com.nerdants.financetracker.domain.finance.CalendarDate
 import com.nerdants.financetracker.domain.finance.Recurrence
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Date
 
 class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) {
@@ -92,7 +92,8 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         return m
     }
 
-    private fun ts(d: LocalDate) = Timestamp(Date.from(d.atStartOfDay(ZoneId.systemDefault()).toInstant()))
+    /** Calendar dates are stored independently of the time zone (see CalendarDate). */
+    private fun ts(d: LocalDate) = Timestamp(Date.from(CalendarDate.toInstant(d)))
 
     fun addTransaction(
         uid: String, amount: Double, type: TxType, category: String,
@@ -150,20 +151,20 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
     }
 
     /**
-     * Moves every transaction of [accountId] to [moveToId], then deletes the account.
+     * Moves every transaction and recurring rule of [accountId] to [moveToId], then deletes the account.
      * Firestore batches hold max 500 writes, so we chunk; the delete rides in the last batch.
      * If a chunk ever failed, leftovers fall back to the default account (see MainViewModel).
      */
     fun deleteAccountAndMove(
         uid: String, accountId: String, moveToId: String,
-        txIds: List<String>, onError: (Throwable) -> Unit
+        txIds: List<String>, ruleIds: List<String>, onError: (Throwable) -> Unit
     ) {
-        val txCol = col(uid, "transactions")
         val accRef = col(uid, "accounts").document(accountId)
-        val chunks = txIds.chunked(450).ifEmpty { listOf(emptyList()) }
-        chunks.forEachIndexed { i, ids ->
+        val refs = ruleIds.map { col(uid, "recurring").document(it) } + txIds.map { col(uid, "transactions").document(it) }
+        val chunks = refs.chunked(450).ifEmpty { listOf(emptyList()) }
+        chunks.forEachIndexed { i, chunk ->
             val batch = db.batch()
-            ids.forEach { batch.update(txCol.document(it), "accountId", moveToId) }
+            chunk.forEach { batch.update(it, "accountId", moveToId) }
             if (i == chunks.lastIndex) batch.delete(accRef)
             batch.commit().addOnFailureListener(onError)
         }

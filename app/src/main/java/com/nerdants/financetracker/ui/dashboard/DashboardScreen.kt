@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nerdants.financetracker.data.model.toCalendarDate
 import com.nerdants.financetracker.data.model.BudgetStatus
 import com.nerdants.financetracker.data.model.Transaction
 import com.nerdants.financetracker.data.model.effectiveAccountId
@@ -32,7 +33,6 @@ import com.nerdants.financetracker.ui.components.DropdownField
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.*
 import java.time.Instant
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -252,7 +252,7 @@ private fun BudgetRow(s: BudgetStatus, onDelete: () -> Unit) {
 
 @Composable
 private fun TxRow(t: Transaction, accountName: String, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val date = t.date.toDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+    val date = t.date.toCalendarDate()
         .format(DateTimeFormatter.ofPattern("d MMM"))
     AppCard(Modifier.fillMaxWidth()) {
         ListItem(

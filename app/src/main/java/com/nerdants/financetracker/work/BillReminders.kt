@@ -8,6 +8,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.google.firebase.auth.FirebaseAuth
+import com.nerdants.financetracker.data.model.toCalendarDate
 import com.nerdants.financetracker.data.model.Debt
 import com.nerdants.financetracker.data.model.DebtPayment
 import com.nerdants.financetracker.data.model.DebtType
@@ -29,7 +30,6 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /** User settings for reminders (plain SharedPreferences: nothing secret). */
@@ -57,13 +57,13 @@ fun RecurringRule.toBill(): BillLite? = toSpec()?.let {
     BillLite(id, title, amount, it, active, remind, isExpense = type == "EXPENSE")
 }
 
-fun debtLites(debts: List<Debt>, payments: List<DebtPayment>, zone: ZoneId = ZoneId.systemDefault()): List<DebtLite> {
+fun debtLites(debts: List<Debt>, payments: List<DebtPayment>): List<DebtLite> {
     val paid = payments.groupBy { it.debtId }.mapValues { (_, v) -> v.sumOf { it.amount } }
     return debts.map { d ->
         DebtLite(
             id = d.id, counterparty = d.counterparty, owe = d.debtType == DebtType.BORROWED,
             remaining = (d.amount - (paid[d.id] ?: 0.0)).coerceAtLeast(0.0),
-            due = d.dueDate.toDate().toInstant().atZone(zone).toLocalDate()
+            due = d.dueDate.toCalendarDate()
         )
     }
 }

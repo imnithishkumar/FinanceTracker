@@ -21,7 +21,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** Shared by the top bar, Dashboard, Add/Edit and Accounts screens. */
@@ -74,7 +73,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Balances are DERIVED (opening + income - spent), so add/edit/delete can never leave them stale. */
     val accountSummaries: StateFlow<List<AccountSummary>> = combine(accounts, transactions) { accs, tx ->
         val known = accs.map { it.id }.toSet()
-        val zone = ZoneId.systemDefault()
         val month = YearMonth.now()
         // Transactions pointing at a deleted/unknown account are shown under the default account.
         val byAccount = tx.groupBy { it.effectiveAccountId.takeIf { id -> id in known } ?: DEFAULT_ACCOUNT_ID }
@@ -85,7 +83,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 income = list.filter { it.isIncome }.sumOf { it.amount },
                 spent = list.filter { it.isExpense }.sumOf { it.amount },
                 spentThisMonth = list.filter {
-                    it.isExpense && YearMonth.from(it.date.toDate().toInstant().atZone(zone)) == month
+                    it.isExpense && YearMonth.from(it.date.toCalendarDate()) == month
                 }.sumOf { it.amount },
                 txCount = list.size,
                 debtIn = list.filter { it.isDebtIn }.sumOf { it.amount },
@@ -103,8 +101,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }.share(Totals())
 
     private val rangeTx = combine(transactions, _filter) { list, f ->
-        val (start, end) = f.bounds()
-        list.filter { val t = it.date.toDate().toInstant(); !t.isBefore(start) && t.isBefore(end) }
+        list.filter { f.contains(it.date.toCalendarDate()) }
     }
     val rangeTransactions: StateFlow<List<Transaction>> = rangeTx.share(emptyList())
     val rangeTotals: StateFlow<Totals> = rangeTx.map { Totals.of(it) }.share(Totals())
@@ -118,10 +115,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Budgets are always evaluated against the CURRENT calendar month. */
     val budgetStatuses: StateFlow<List<BudgetStatus>> = combine(transactions, budgets) { tx, budgets ->
-        val zone = ZoneId.systemDefault()
         val thisMonth = YearMonth.now()
         val monthExpenses = tx.filter {
-            it.isExpense && YearMonth.from(it.date.toDate().toInstant().atZone(zone)) == thisMonth
+            it.isExpense && YearMonth.from(it.date.toCalendarDate()) == thisMonth
         }
         budgets.map { b ->
             val overall = b.category.isBlank()
@@ -144,9 +140,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .catch { emit(emptyList()) }
         .share(emptyList())
 
+    /** Only needed to move rules when their account is deleted. */
+    private val recurringRules: StateFlow<List<RecurringRule>> = repo.recurringRules(uid)
+        .catch { emit(emptyList()) }
+        .share(emptyList())
+
     /** Status, paid/remaining and account are all derived here; nothing is stored redundantly. */
     val debtItems: StateFlow<List<DebtUi>> = combine(debts, debtPayments, transactions, _today) { ds, ps, tx, today ->
-        val zone = ZoneId.systemDefault()
         val txById = tx.associateBy { it.id }
         val paymentsByDebt = ps.groupBy { it.debtId }
         fun accountOf(source: String, txId: String): String? =
@@ -155,7 +155,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ds.map { d ->
             val pays = paymentsByDebt[d.id].orEmpty().sortedBy { it.date.seconds }
             val paid = pays.sumOf { it.amount }
-            val due = d.dueDate.toDate().toInstant().atZone(zone).toLocalDate()
+            val due = d.dueDate.toCalendarDate()
             DebtUi(
                 debt = d,
                 payments = pays,
@@ -241,12 +241,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveAccount(id: String?, name: String, type: AccountType, openingBalance: Double) =
         repo.saveAccount(uid, id, name.trim(), type, openingBalance, onError)
 
-    /** Moves the account's transactions to [moveToId] and deletes it. The default account can't be deleted. */
+    /** Moves the account's transactions and recurring rules to [moveToId] and deletes it. The default account can't be deleted. */
     fun deleteAccount(accountId: String, moveToId: String) {
         if (accountId == DEFAULT_ACCOUNT_ID) { _message.value = "The default account can't be deleted"; return }
         if (accountId == moveToId) return
         val ids = transactions.value.filter { it.accountId == accountId }.map { it.id }
-        repo.deleteAccountAndMove(uid, accountId, moveToId, ids, onError)
+        val ruleIds = recurringRules.value.filter { it.accountId == accountId }.map { it.id }
+        repo.deleteAccountAndMove(uid, accountId, moveToId, ids, ruleIds, onError)
         _message.value = "Account deleted"
     }
 

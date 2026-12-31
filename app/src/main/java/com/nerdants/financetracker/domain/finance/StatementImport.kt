@@ -87,6 +87,9 @@ data class ImportCandidate(
 )
 
 object StatementImport {
+    /** Header index for a file without a header row: data starts on the very first line. */
+    const val NO_HEADER = -1
+
     private val DATE_HEADERS = listOf("transaction date", "txn date", "trans date", "posting date", "post date", "date", "value date", "value dt", "tran date")
     private val DESC_HEADERS = listOf("narration", "description", "particulars", "details", "transaction remarks", "remarks", "memo", "payee", "transaction details", "merchant")
     private val DEBIT_HEADERS = listOf("withdrawal amt", "withdrawal amount", "withdrawals", "withdrawal", "debit amount", "debit", "debits", "dr amount", "dr", "paid out", "money out")
@@ -216,12 +219,16 @@ object StatementImport {
     }
 
     private fun isDebitWord(s: String) = norm(s).let { it in setOf("dr", "debit", "d", "withdrawal", "debited", "paid", "purchase", "sale") }
-    private fun isCreditWord(s: String) = norm(s).let { it in setOf("cr", "credit", "c", "deposit", "credited", "received", "payment", "refund") }
+    private fun isCreditWord(s: String) = norm(s).let { it in setOf("cr", "credit", "c", "deposit", "credited", "received", "refund") }
+
+    private fun isPaymentWord(s: String) = norm(s) == "payment"
 
     /**
      * Turns raw rows into entries. Rules for expense vs income:
      *  1. Separate Debit and Credit columns: whichever has a value wins (debit = expense).
      *  2. A Dr/Cr or Type column, or "Dr"/"Cr" written after the amount.
+     *     "Payment" depends on the file: on a card statement it pays the card off (income side); in a bank or wallet
+     *     export that has no signs it is money paid out (expense). When the file uses signs, the sign decides.
      *  3. Otherwise the sign: negative = expense, positive = income.
      * [invertSign] flips rule 3 for credit-card statements that list purchases as positive numbers.
      * Rows that are blank, have no date (opening / closing balance lines), or a zero amount are skipped; unreadable rows are reported.
@@ -230,6 +237,9 @@ object StatementImport {
         val m = layout.map
         val out = ArrayList<ParsedRow>()
         val errors = ArrayList<RowError>()
+        val data = rows.drop(layout.headerRow + 1)
+        val cardStatement = invertSign || m.type?.let { t -> data.any { norm(it.getOrNull(t).orEmpty()) in setOf("purchase", "sale") } } == true
+        val usesSigns = m.amount?.let { a -> data.any { r -> r.getOrNull(a)?.let(::parseAmount)?.negative == true } } == true
         for (i in layout.headerRow + 1 until rows.size) {
             val r = rows[i]
             val line = i + 1
@@ -271,6 +281,8 @@ object StatementImport {
                     a.crdr != null -> a.crdr == 'D'
                     typeText.isNotBlank() && isDebitWord(typeText) -> true
                     typeText.isNotBlank() && isCreditWord(typeText) -> false
+                    isPaymentWord(typeText) && cardStatement -> false
+                    isPaymentWord(typeText) && !usesSigns -> true
                     else -> if (invertSign) !a.negative else a.negative
                 }
             }

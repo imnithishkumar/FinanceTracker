@@ -4,8 +4,9 @@ package com.nerdants.financetracker.data.model
 
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
+import com.nerdants.financetracker.domain.finance.CalendarDate
 import com.nerdants.financetracker.domain.finance.TxRow
-import java.time.ZoneId
+import java.time.LocalDate
 
 /**
  * INCOME / EXPENSE are ordinary entries (counted in income, spending, budgets, charts).
@@ -77,10 +78,13 @@ val Transaction.isDebtLinked: Boolean get() = link.isNotBlank()
 /** Lazy migration: old transactions without an account count as the default account. */
 val Transaction.effectiveAccountId: String get() = accountId.ifBlank { DEFAULT_ACCOUNT_ID }
 
+/** Calendar date of an entry, debt or repayment. Same result in every time zone. */
+fun Timestamp.toCalendarDate(): LocalDate = CalendarDate.fromInstant(toDate().toInstant())
+
 /** Framework-free copy used by the pure logic (search, trends, goals, streaks, import). */
-fun Transaction.toRow(zone: ZoneId = ZoneId.systemDefault()): TxRow = TxRow(
+fun Transaction.toRow(): TxRow = TxRow(
     id = id, amount = amount, type = type, category = category, note = note,
-    date = date.toDate().toInstant().atZone(zone).toLocalDate(),
+    date = date.toCalendarDate(),
     accountId = effectiveAccountId, goalId = goalId,
     automatic = recurringId.isNotBlank() || id.startsWith("imp_"),
     debtLinked = isDebtLinked

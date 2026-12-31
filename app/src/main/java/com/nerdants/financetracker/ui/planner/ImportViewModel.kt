@@ -84,8 +84,8 @@ class ImportViewModel(
                 rawRows = rows
                 val layout: Layout? = StatementImport.detectLayout(rows)
                 if (layout == null) {
-                    // No recognisable header: let the user pick columns from the first row.
-                    headerRow = 0
+                    // No recognisable header: let the user pick columns from the first row, which is imported as data too.
+                    headerRow = StatementImport.NO_HEADER
                     _state.update { it.copy(busy = false, headers = rows[0], map = ColumnMap(),
                         error = "Couldn't recognise the columns automatically. Choose them below.") }
                 } else {

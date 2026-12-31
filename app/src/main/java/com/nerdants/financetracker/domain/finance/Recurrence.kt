@@ -77,6 +77,17 @@ object Recurrence {
         return out
     }
 
+    /**
+     * What to store as "last generated" when the user edits a rule.
+     * Changing the start date or frequency re-bases the schedule. A rule that already added entries keeps them, so
+     * the new schedule may only add entries from [today] on: catching up the past again would count it twice.
+     */
+    fun lastGeneratedAfterEdit(old: RecurringSpec, newStart: LocalDate, newFrequency: Frequency, today: LocalDate): LocalDate? {
+        val last = old.lastGenerated ?: return null            // nothing added yet: behaves like a new rule
+        if (old.start == newStart && old.frequency == newFrequency) return last
+        return maxOf(last, today.minusDays(1))
+    }
+
     /** Deterministic transaction id: generating the same occurrence twice (two phones, a retry) overwrites, never duplicates. */
     fun transactionId(ruleId: String, date: LocalDate): String =
         "rec_${ruleId}_${date.toString().replace("-", "")}"

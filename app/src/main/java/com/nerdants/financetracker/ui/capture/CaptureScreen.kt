@@ -25,7 +25,6 @@ import com.nerdants.financetracker.util.Validators
 import com.nerdants.financetracker.util.toInputString
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -57,7 +56,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
             category = e.category
             accountId = e.effectiveAccountId
             goalId = e.goalId
-            epochDay = e.date.toDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            epochDay = e.date.toCalendarDate().toEpochDay()
             note = e.note
             submitted = false
             loadedEditId = e.id

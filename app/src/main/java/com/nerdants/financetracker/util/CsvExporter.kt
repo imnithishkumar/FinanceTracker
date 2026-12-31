@@ -9,19 +9,18 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.nerdants.financetracker.data.model.Transaction
+import com.nerdants.financetracker.data.model.toCalendarDate
 import java.io.File
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object CsvExporter {
     fun build(list: List<Transaction>): String {
-        val zone = ZoneId.systemDefault()
         val fmt = DateTimeFormatter.ISO_LOCAL_DATE
         val sb = StringBuilder("Date,Type,Category,Amount,Note\r\n")
         list.sortedBy { it.date.seconds }.forEach { t ->
             val row = listOf(
-                t.date.toDate().toInstant().atZone(zone).toLocalDate().format(fmt),
+                t.date.toCalendarDate().format(fmt),
                 t.type, t.category, "%.2f".format(Locale.US, t.amount), t.note
             )
             sb.append(row.joinToString(",") { escape(it) }).append("\r\n")

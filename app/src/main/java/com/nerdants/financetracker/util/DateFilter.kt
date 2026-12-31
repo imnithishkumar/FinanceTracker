@@ -1,10 +1,8 @@
 // app/src/main/java/com/example/financetracker/util/DateFilter.kt
 package com.nerdants.financetracker.util
 
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 enum class RangePreset(val label: String) {
@@ -23,10 +21,10 @@ data class DateFilter(
         RangePreset.CUSTOM -> (customStart ?: today) to (customEnd ?: customStart ?: today)
     }
 
-    /** [start, end) as instants in the device time zone. */
-    fun bounds(zone: ZoneId = ZoneId.systemDefault()): Pair<Instant, Instant> {
-        val (s, e) = dates()
-        return s.atStartOfDay(zone).toInstant() to e.plusDays(1).atStartOfDay(zone).toInstant()
+    /** Is [date] inside the range (both ends included)? */
+    fun contains(date: LocalDate, today: LocalDate = LocalDate.now()): Boolean {
+        val (s, e) = dates(today)
+        return !date.isBefore(s) && !date.isAfter(e)
     }
 
     fun label(): String {

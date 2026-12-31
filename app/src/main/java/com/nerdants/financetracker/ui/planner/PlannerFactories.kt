@@ -6,16 +6,16 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.nerdants.financetracker.data.model.toCalendarDate
 import com.nerdants.financetracker.data.model.DebtType
 import com.nerdants.financetracker.data.model.DebtUi
 import com.nerdants.financetracker.domain.finance.DebtLite
 import com.nerdants.financetracker.ui.main.MainViewModel
 import kotlinx.coroutines.flow.map
-import java.time.ZoneId
 
 fun DebtUi.toLite(): DebtLite = DebtLite(
     id = debt.id, counterparty = debt.counterparty, owe = type == DebtType.BORROWED, remaining = remaining,
-    due = debt.dueDate.toDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+    due = debt.dueDate.toCalendarDate()
 )
 
 fun plannerViewModelFactory(main: MainViewModel): ViewModelProvider.Factory = viewModelFactory {

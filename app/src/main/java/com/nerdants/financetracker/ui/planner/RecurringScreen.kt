@@ -156,7 +156,7 @@ private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: (
                 if (existing == null && pastCount > 0 && !tooOld)
                     Text("$pastCount entr${if (pastCount == 1) "y" else "ies"} dated up to today will be added right away.", style = MaterialTheme.typography.bodySmall)
                 if (existing != null)
-                    Text("Changing the first date or the repeat restarts the schedule. Entries already added are not touched.", style = MaterialTheme.typography.bodySmall)
+                    Text("Entries already added are kept. If you change the first date or the repeat, the new schedule applies from today.", style = MaterialTheme.typography.bodySmall)
                 if (!income) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Switch(remind, { remind = it }); Text("Remind me before it's due")
                 }

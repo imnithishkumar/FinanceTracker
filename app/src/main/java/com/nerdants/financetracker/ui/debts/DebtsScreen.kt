@@ -33,13 +33,12 @@ import com.nerdants.financetracker.util.Validators
 import com.nerdants.financetracker.util.toInputString
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
 private val DATE_FMT = DateTimeFormatter.ofPattern("d MMM yyyy")
-private fun Timestamp.toLocalDate(): LocalDate = toDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+private fun Timestamp.toLocalDate(): LocalDate = toCalendarDate()
 private val NAME_REGEX = Regex("^[\\p{L}\\p{N} .,&'\\-]{1,40}$")
 
 @Composable
