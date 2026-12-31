@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/values/themes.xml (light window background; Compose draws the real theme) -->
+<!-- app/src/main/res/values/themes.xml (REPLACE) -->
 <resources>
-    <style name="Theme.FinanceTracker" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.FinanceTracker" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFF7F7FB</item>
+    </style>
 </resources>

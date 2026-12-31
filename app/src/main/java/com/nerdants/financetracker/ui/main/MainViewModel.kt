@@ -1,25 +1,30 @@
-// app/src/main/java/com/example/financetracker/ui/main/MainViewModel.kt
+// app/src/main/java/com/nerdants/financetracker/ui/main/MainViewModel.kt   (REPLACE)
+// Includes the earlier contacts edit (saveDebt contactId). Debt/bill reminders moved to PlannerViewModel.
 package com.nerdants.financetracker.ui.main
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.nerdants.financetracker.data.model.*
-import com.nerdants.financetracker.data.repository.FinanceRepository
-import com.nerdants.financetracker.util.DateFilter
-import com.nerdants.financetracker.util.NotificationHelper
-import com.nerdants.financetracker.util.toFriendlyMessage
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
+import com.nerdants.financetracker.data.model.*
+import com.nerdants.financetracker.data.repository.FinanceRepository
+import com.nerdants.financetracker.domain.finance.TxRow
+import com.nerdants.financetracker.util.DateFilter
+import com.nerdants.financetracker.util.Money
+import com.nerdants.financetracker.util.NotificationHelper
+import com.nerdants.financetracker.util.toFriendlyMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
-/** One ViewModel shared by the top bar, Dashboard and Capture screens. */
+/** Shared by the top bar, Dashboard, Add/Edit and Accounts screens. */
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = FinanceRepository()
@@ -32,6 +37,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    /** Transaction currently being edited in the Add tab (null = adding a new one). */
+    private val _editing = MutableStateFlow<Transaction?>(null)
+    val editing: StateFlow<Transaction?> = _editing.asStateFlow()
+
     private fun <T> Flow<T>.share(initial: T): StateFlow<T> =
         stateIn(viewModelScope, SharingStarted.Eagerly, initial)
 
@@ -39,6 +48,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val transactions: StateFlow<List<Transaction>> = repo.transactions(uid)
         .catch { _message.value = it.toFriendlyMessage(); emit(emptyList()) }
         .share(emptyList())
+
+    /** Framework-free copy of the transactions for search, trends, goals and streaks. */
+    val rows: StateFlow<List<TxRow>> = transactions.map { list -> list.map { it.toRow() } }.share(emptyList())
 
     val categories: StateFlow<List<String>> = repo.categories(uid)
         .catch { emit(emptyList()) }
@@ -49,9 +61,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .catch { emit(emptyList()) }
         .share(emptyList())
 
+    /** Stored accounts, plus the virtual default account until the user edits it (then it is stored). */
+    val accounts: StateFlow<List<Account>> = repo.accounts(uid)
+        .catch { _message.value = it.toFriendlyMessage(); emit(emptyList()) }
+        .map { stored ->
+            val withDefault = if (stored.any { it.id == DEFAULT_ACCOUNT_ID }) stored else listOf(DEFAULT_ACCOUNT) + stored
+            withDefault.sortedWith(compareBy({ it.id != DEFAULT_ACCOUNT_ID }, { it.name.lowercase() }))
+        }
+        .share(listOf(DEFAULT_ACCOUNT))
+
     // ---- Derived state ----
-    /** Pinned top-bar totals: all-time. */
-    val allTotals: StateFlow<Totals> = transactions.map { Totals.of(it) }.share(Totals())
+    /** Balances are DERIVED (opening + income - spent), so add/edit/delete can never leave them stale. */
+    val accountSummaries: StateFlow<List<AccountSummary>> = combine(accounts, transactions) { accs, tx ->
+        val known = accs.map { it.id }.toSet()
+        val zone = ZoneId.systemDefault()
+        val month = YearMonth.now()
+        // Transactions pointing at a deleted/unknown account are shown under the default account.
+        val byAccount = tx.groupBy { it.effectiveAccountId.takeIf { id -> id in known } ?: DEFAULT_ACCOUNT_ID }
+        accs.map { a ->
+            val list = byAccount[a.id].orEmpty()
+            AccountSummary(
+                account = a,
+                income = list.filter { it.isIncome }.sumOf { it.amount },
+                spent = list.filter { it.isExpense }.sumOf { it.amount },
+                spentThisMonth = list.filter {
+                    it.isExpense && YearMonth.from(it.date.toDate().toInstant().atZone(zone)) == month
+                }.sumOf { it.amount },
+                txCount = list.size,
+                debtIn = list.filter { it.isDebtIn }.sumOf { it.amount },
+                debtOut = list.filter { it.isDebtOut }.sumOf { it.amount }
+            )
+        }
+    }.share(emptyList())
+
+    /** Pinned top-bar totals (all-time). Balance includes opening balances = sum of account balances. */
+    val allTotals: StateFlow<Totals> = combine(transactions, accounts) { tx, accs ->
+        Totals.of(tx).copy(
+            opening = accs.sumOf { it.openingBalance },
+            debtNet = tx.filter { it.isDebtIn }.sumOf { it.amount } - tx.filter { it.isDebtOut }.sumOf { it.amount }
+        )
+    }.share(Totals())
 
     private val rangeTx = combine(transactions, _filter) { list, f ->
         val (start, end) = f.bounds()
@@ -83,8 +132,65 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.sortedBy { it.label }
     }.share(emptyList())
 
+    // ---- Debts ----
+    private val _today = MutableStateFlow(LocalDate.now())
+    private val _debtFilter = MutableStateFlow(DebtFilter.ALL)
+    val debtFilter: StateFlow<DebtFilter> = _debtFilter.asStateFlow()
+
+    private val debts: StateFlow<List<Debt>> = repo.debts(uid)
+        .catch { _message.value = it.toFriendlyMessage(); emit(emptyList()) }
+        .share(emptyList())
+    private val debtPayments: StateFlow<List<DebtPayment>> = repo.debtPayments(uid)
+        .catch { emit(emptyList()) }
+        .share(emptyList())
+
+    /** Status, paid/remaining and account are all derived here; nothing is stored redundantly. */
+    val debtItems: StateFlow<List<DebtUi>> = combine(debts, debtPayments, transactions, _today) { ds, ps, tx, today ->
+        val zone = ZoneId.systemDefault()
+        val txById = tx.associateBy { it.id }
+        val paymentsByDebt = ps.groupBy { it.debtId }
+        fun accountOf(source: String, txId: String): String? =
+            if (source == DebtSource.ACCOUNT.name) txById[txId]?.accountId?.ifBlank { DEFAULT_ACCOUNT_ID } ?: DEFAULT_ACCOUNT_ID
+            else null
+        ds.map { d ->
+            val pays = paymentsByDebt[d.id].orEmpty().sortedBy { it.date.seconds }
+            val paid = pays.sumOf { it.amount }
+            val due = d.dueDate.toDate().toInstant().atZone(zone).toLocalDate()
+            DebtUi(
+                debt = d,
+                payments = pays,
+                paid = paid,
+                status = debtStatus(d.amount, paid, due, today),
+                daysToDue = ChronoUnit.DAYS.between(today, due),
+                accountId = accountOf(d.source, "debt_${d.id}"),
+                paymentAccountIds = pays.associate { it.id to accountOf(it.source, "pay_${it.id}") }
+            )
+        }.sortedWith(compareBy<DebtUi>({ it.status == DebtStatus.SETTLED }, { it.debt.dueDate.seconds }))
+    }.share(emptyList())
+
+    val visibleDebts: StateFlow<List<DebtUi>> = combine(debtItems, _debtFilter) { items, f ->
+        when (f) {
+            DebtFilter.ALL -> items
+            DebtFilter.BORROWED -> items.filter { it.type == DebtType.BORROWED }
+            DebtFilter.LENT -> items.filter { it.type == DebtType.LENT }
+            DebtFilter.SETTLED -> items.filter { it.status == DebtStatus.SETTLED }
+            DebtFilter.OVERDUE -> items.filter { it.status == DebtStatus.OVERDUE }
+        }
+    }.share(emptyList())
+
+    /** Totals count what is still unpaid (settled debts contribute nothing). */
+    val debtSummary: StateFlow<DebtSummary> = debtItems.map { items ->
+        val open = items.filter { it.status != DebtStatus.SETTLED }
+        DebtSummary(
+            owed = open.filter { it.type == DebtType.BORROWED }.sumOf { it.remaining },
+            receivable = open.filter { it.type == DebtType.LENT }.sumOf { it.remaining }
+        )
+    }.share(DebtSummary())
+
     init {
-        // Local notification when a budget threshold is crossed.
+        // Re-evaluate "today" (status / overdue) while the app stays open past midnight.
+        viewModelScope.launch { while (true) { delay(60_000); refreshToday() } }
+
         viewModelScope.launch {
             budgetStatuses.collect { list ->
                 list.filter { it.exceeded }.forEach { NotificationHelper.notifyBudgetExceeded(getApplication(), it) }
@@ -98,17 +204,99 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearMessage() { _message.value = null }
     private val onError: (Throwable) -> Unit = { _message.value = it.toFriendlyMessage() }
 
-    fun addTransaction(amount: Double, type: TxType, category: String, date: LocalDate, note: String) {
-        repo.addTransaction(uid, amount, type, category.trim(), date, note.trim(), onError)
+    fun addTransaction(
+        amount: Double, type: TxType, category: String, date: LocalDate, note: String, accountId: String,
+        goalId: String = ""
+    ) {
+        repo.addTransaction(uid, amount, type, category.trim(), date, note.trim(), accountId, onError, goalId)
         _message.value = "Saved"
     }
 
-    fun deleteTransaction(id: String) = repo.deleteTransaction(uid, id, onError)
+    fun startEdit(t: Transaction) { _editing.value = t }
+    fun cancelEdit() { _editing.value = null }
+
+    fun updateTransaction(
+        id: String, amount: Double, type: TxType, category: String, date: LocalDate, note: String, accountId: String,
+        goalId: String = ""
+    ) {
+        val recurringId = transactions.value.firstOrNull { it.id == id }?.recurringId.orEmpty()
+        repo.updateTransaction(uid, id, amount, type, category.trim(), date, note.trim(), accountId, onError, goalId, recurringId)
+        _editing.value = null
+        _message.value = "Updated"
+    }
+
+    fun deleteTransaction(id: String) {
+        if (transactions.value.firstOrNull { it.id == id }?.isDebtLinked == true) {
+            _message.value = "Delete this entry from the Debts tab so balances stay in sync"
+            return
+        }
+        if (_editing.value?.id == id) _editing.value = null
+        repo.deleteTransaction(uid, id, onError)
+    }
+
     fun addCategory(name: String) = repo.addCategory(uid, name, onError)
     fun setBudget(category: String?, limit: Double) = repo.setBudget(uid, category, limit, onError)
     fun deleteBudget(id: String) = repo.deleteBudget(uid, id, onError)
 
-    /** Needs the Cloud Function (Blaze). Emails a summary for the current month so far. */
+    fun saveAccount(id: String?, name: String, type: AccountType, openingBalance: Double) =
+        repo.saveAccount(uid, id, name.trim(), type, openingBalance, onError)
+
+    /** Moves the account's transactions to [moveToId] and deletes it. The default account can't be deleted. */
+    fun deleteAccount(accountId: String, moveToId: String) {
+        if (accountId == DEFAULT_ACCOUNT_ID) { _message.value = "The default account can't be deleted"; return }
+        if (accountId == moveToId) return
+        val ids = transactions.value.filter { it.accountId == accountId }.map { it.id }
+        repo.deleteAccountAndMove(uid, accountId, moveToId, ids, onError)
+        _message.value = "Account deleted"
+    }
+
+    // ---- Debt actions ----
+    fun refreshToday() {
+        val t = LocalDate.now()
+        if (t != _today.value) _today.value = t
+    }
+
+    fun setDebtFilter(f: DebtFilter) { _debtFilter.value = f }
+
+    /** accountId == null means the source is Cash: the debt is recorded and NO balance changes. */
+    fun saveDebt(
+        existingId: String?, type: DebtType, counterparty: String, amount: Double,
+        date: LocalDate, due: LocalDate, note: String, accountId: String?, contactId: String = ""
+    ) {
+        val existing = existingId?.let { id -> debtItems.value.firstOrNull { it.debt.id == id } }
+        if (existing != null) {
+            if (existing.payments.isNotEmpty() && type != existing.type) {
+                _message.value = "The type can't change once repayments exist"; return
+            }
+            if (amount < existing.paid - 0.005) {
+                _message.value = "Amount can't be less than the ${Money.format(existing.paid)} already repaid"; return
+            }
+        }
+        repo.saveDebt(uid, existingId, type, counterparty.trim(), amount, date, due, note.trim(), accountId, contactId, onError)
+        _message.value = if (existing == null) "Debt saved" else "Debt updated"
+    }
+
+    fun deleteDebt(id: String) {
+        val ids = debtItems.value.firstOrNull { it.debt.id == id }?.payments?.map { it.id }.orEmpty()
+        repo.deleteDebt(uid, id, ids, onError)
+        _message.value = "Debt deleted"
+    }
+
+    fun addDebtPayment(debtId: String, amount: Double, date: LocalDate, note: String, accountId: String?) {
+        val d = debtItems.value.firstOrNull { it.debt.id == debtId } ?: return
+        if (amount > d.remaining + 0.005) {
+            _message.value = "Repayment can't exceed the remaining ${Money.format(d.remaining)}"; return
+        }
+        repo.addDebtPayment(uid, d.debt, amount, date, note.trim(), accountId, onError)
+        _message.value = "Repayment recorded"
+    }
+
+    fun deleteDebtPayment(paymentId: String) {
+        repo.deleteDebtPayment(uid, paymentId, onError)
+        _message.value = "Repayment removed"
+    }
+
+    /** Needs the Cloud Function (Blaze). */
     fun sendMonthlyReport() {
         viewModelScope.launch {
             _message.value = "Requesting report…"

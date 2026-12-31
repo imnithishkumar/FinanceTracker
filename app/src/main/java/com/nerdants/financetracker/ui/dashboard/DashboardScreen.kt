@@ -1,7 +1,10 @@
 // app/src/main/java/com/example/financetracker/ui/dashboard/DashboardScreen.kt
 package com.nerdants.financetracker.ui.dashboard
 
+import com.nerdants.financetracker.ui.design.*
+
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nerdants.financetracker.data.model.BudgetStatus
 import com.nerdants.financetracker.data.model.Transaction
-import com.nerdants.financetracker.data.model.isIncome
+import com.nerdants.financetracker.data.model.effectiveAccountId
+import com.nerdants.financetracker.data.model.isDebtLinked
+import com.nerdants.financetracker.data.model.isInflow
 import com.nerdants.financetracker.ui.components.DropdownField
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.*
@@ -35,13 +40,15 @@ private const val OVERALL_LABEL = "Overall (all categories)"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(vm: MainViewModel) {
+fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val filter by vm.filter.collectAsStateWithLifecycle()
     val rangeTotals by vm.rangeTotals.collectAsStateWithLifecycle()
     val breakdown by vm.breakdown.collectAsStateWithLifecycle()
     val rangeTx by vm.rangeTransactions.collectAsStateWithLifecycle()
     val statuses by vm.budgetStatuses.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val ctx = LocalContext.current
 
     var showRangePicker by remember { mutableStateOf(false) }
@@ -60,7 +67,7 @@ fun DashboardScreen(vm: MainViewModel) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RangePreset.entries.forEach { p ->
-                        FilterChip(
+                        AppFilterChip(
                             selected = filter.preset == p,
                             onClick = { if (p == RangePreset.CUSTOM) showRangePicker = true else vm.setFilter(DateFilter(p)) },
                             label = { Text(p.label) }
@@ -74,7 +81,7 @@ fun DashboardScreen(vm: MainViewModel) {
 
         // ---- Range totals ----
         item {
-            Card {
+            AppCard {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     LabeledAmount("Income (range)", rangeTotals.income)
                     LabeledAmount("Expenses (range)", rangeTotals.expense)
@@ -86,7 +93,7 @@ fun DashboardScreen(vm: MainViewModel) {
         // ---- Budget warnings ----
         if (exceeded.isNotEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                AppCard(tint = MaterialTheme.colorScheme.error) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error)
@@ -102,7 +109,7 @@ fun DashboardScreen(vm: MainViewModel) {
 
         // ---- Budgets ----
         item {
-            Card {
+            AppCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
@@ -117,14 +124,14 @@ fun DashboardScreen(vm: MainViewModel) {
 
         // ---- Expense breakdown ----
         item {
-            Card {
+            AppCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Expenses by category", style = MaterialTheme.typography.titleMedium)
                     if (breakdown.isEmpty()) {
                         Text("No expenses in this range.")
                     } else {
                         val top = breakdown.first()
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                        AppCard(tint = MaterialTheme.colorScheme.tertiary) {
                             Text(
                                 "Highest spending: ${top.category} — ${Money.format(top.amount)} (${(top.amount / totalSpent * 100).toInt()}%)",
                                 Modifier.padding(12.dp), fontWeight = FontWeight.SemiBold
@@ -148,14 +155,14 @@ fun DashboardScreen(vm: MainViewModel) {
 
         // ---- Export ----
         item {
-            Card {
+            AppCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Export (current range)", style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(enabled = rangeTx.isNotEmpty(), onClick = {
+                        AppOutlinedButton(enabled = rangeTx.isNotEmpty(), onClick = {
                             CsvExporter.share(ctx, CsvExporter.build(rangeTx))
                         }) { Text("Share CSV") }
-                        OutlinedButton(enabled = rangeTx.isNotEmpty(), onClick = {
+                        AppOutlinedButton(enabled = rangeTx.isNotEmpty(), onClick = {
                             val csv = CsvExporter.build(rangeTx)
                             if (CsvExporter.saveToDownloads(ctx, csv)) vm.postMessage("Saved to Downloads")
                             else CsvExporter.share(ctx, csv)   // Android 7-9: use share sheet
@@ -168,7 +175,14 @@ fun DashboardScreen(vm: MainViewModel) {
         // ---- Transactions ----
         item { Text("Transactions", style = MaterialTheme.typography.titleMedium) }
         if (rangeTx.isEmpty()) item { Text("Nothing here yet. Use the Add tab.") }
-        items(rangeTx, key = { it.id }) { t -> TxRow(t, onDelete = { deleteTarget = t }) }
+        items(rangeTx, key = { it.id }) { t ->
+            TxRow(
+                t,
+                accountName = accountNames[t.effectiveAccountId] ?: "Default account",
+                onEdit = { onEdit(t) },
+                onDelete = { deleteTarget = t }
+            )
+        }
     }
 
     // ---- Dialogs ----
@@ -200,7 +214,7 @@ fun DashboardScreen(vm: MainViewModel) {
     }
 
     deleteTarget?.let { t ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Delete transaction?") },
             text = { Text("${t.category} · ${Money.format(t.amount)}") },
@@ -230,29 +244,37 @@ private fun BudgetRow(s: BudgetStatus, onDelete: () -> Unit) {
         LinearProgressIndicator(
             progress = { s.fraction.coerceIn(0f, 1f) },
             color = if (s.exceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
             modifier = Modifier.fillMaxWidth()
         )
     }
 }
 
 @Composable
-private fun TxRow(t: Transaction, onDelete: () -> Unit) {
+private fun TxRow(t: Transaction, accountName: String, onEdit: () -> Unit, onDelete: () -> Unit) {
     val date = t.date.toDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
         .format(DateTimeFormatter.ofPattern("d MMM"))
-    ListItem(
-        headlineContent = { Text(t.category) },
-        supportingContent = { Text(if (t.note.isBlank()) date else "$date · ${t.note}", maxLines = 1) },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    (if (t.isIncome) "+" else "−") + Money.format(t.amount),
-                    color = if (t.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.SemiBold
-                )
-                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Delete") }
+    AppCard(Modifier.fillMaxWidth()) {
+        ListItem(
+            modifier = Modifier.clickable(onClick = onEdit),
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            headlineContent = { Text(t.category) },
+            supportingContent = {
+                Text(listOfNotNull(date, accountName, t.note.ifBlank { null }).joinToString(" · "), maxLines = 1)
+            },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (if (t.isInflow) "+" else "−") + Money.format(t.amount),
+                        color = if (t.isInflow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    // entries owned by a debt are removed from the Debts tab (keeps balances consistent)
+                    if (!t.isDebtLinked) IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Delete") }
+                }
             }
-        }
-    )
+        )
+    }
 }
 
 @Composable
@@ -261,13 +283,13 @@ private fun BudgetDialog(categories: List<String>, onDismiss: () -> Unit, onSave
     var limit by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf(false) }
     val parsed = Validators.amountOrNull(limit)
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Set monthly budget") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DropdownField("Applies to", target, listOf(OVERALL_LABEL) + categories, { target = it })
-                OutlinedTextField(
+                AppTextField(
                     value = limit,
                     onValueChange = { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) limit = v },
                     label = { Text("Limit") }, singleLine = true,

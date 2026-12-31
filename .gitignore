@@ -11,4 +11,15 @@ functions/.env*
 functions/*.local
 .firebase/
 # google-services.json holds no secrets but is project-specific; many teams still ignore it
-# app/google-services.json
+app/google-services.json
+
+# Local tool files and signing/secret files
+.kotlin/
+.claude/
+.env
+.env.*
+*.jks
+*.keystore
+keystore.properties
+serviceAccount*.json
+*-firebase-adminsdk-*.json

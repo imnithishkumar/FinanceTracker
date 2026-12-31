@@ -1,5 +1,7 @@
-// app/src/main/java/com/nerdants/financetracker/ui/auth/AuthScreens.kt
+// app/src/main/java/com/example/financetracker/ui/auth/AuthScreens.kt
 package com.nerdants.financetracker.ui.auth
+
+import com.nerdants.financetracker.ui.design.*
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -72,7 +74,7 @@ private fun AuthForm(
     val pwErr = if (submitted) Validators.passwordError(password) else null
     val confirmErr = if (submitted && askConfirm) Validators.confirmError(password, confirm) else null
 
-    Surface(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
         Column(
             Modifier.systemBarsPadding().imePadding().verticalScroll(rememberScrollState())
                 .padding(24.dp),
@@ -83,14 +85,21 @@ private fun AuthForm(
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
 
-            OutlinedTextField(
+            AppCard(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+
+            AppTextField(
                 value = email, onValueChange = { email = it }, singleLine = true,
                 label = { Text("Email") }, isError = emailErr != null,
                 supportingText = { emailErr?.let { Text(it) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            AppTextField(
                 value = password, onValueChange = { password = it }, singleLine = true,
                 label = { Text("Password") }, isError = pwErr != null,
                 supportingText = { pwErr?.let { Text(it) } },
@@ -100,7 +109,7 @@ private fun AuthForm(
                 modifier = Modifier.fillMaxWidth()
             )
             if (askConfirm) {
-                OutlinedTextField(
+                AppTextField(
                     value = confirm, onValueChange = { confirm = it }, singleLine = true,
                     label = { Text("Confirm password") }, isError = confirmErr != null,
                     supportingText = { confirmErr?.let { Text(it) } },
@@ -114,7 +123,7 @@ private fun AuthForm(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
 
-            Button(
+            AppButton(
                 onClick = {
                     submitted = true
                     val ok = Validators.emailError(email) == null &&
@@ -125,10 +134,12 @@ private fun AuthForm(
                 enabled = !state.loading,
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                if (state.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                if (state.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                 else Text(actionLabel)
             }
             footer()
+            }
+            }
         }
     }
 }

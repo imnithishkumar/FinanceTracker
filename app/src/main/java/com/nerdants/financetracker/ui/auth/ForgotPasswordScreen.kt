@@ -1,5 +1,7 @@
-// app/src/main/java/com/nerdants/financetracker/ui/auth/ForgotPasswordScreen.kt
+// app/src/main/java/com/example/financetracker/ui/auth/ForgotPasswordScreen.kt
 package com.nerdants.financetracker.ui.auth
+
+import com.nerdants.financetracker.ui.design.*
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +28,7 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
     var confirm by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf(false) }
 
-    Surface(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
         Column(
             Modifier.systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -34,11 +36,17 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
         ) {
             Text("Reset password", style = MaterialTheme.typography.headlineMedium)
 
+            AppCard(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             when (state.step) {
                 ForgotStep.EMAIL -> {
                     val err = if (submitted) Validators.emailError(email) else null
                     Text("Enter your registered email and we'll send a 6-digit code.")
-                    OutlinedTextField(
+                    AppTextField(
                         value = email, onValueChange = { email = it }, singleLine = true,
                         label = { Text("Email") }, isError = err != null,
                         supportingText = { err?.let { Text(it) } },
@@ -46,11 +54,11 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
                         modifier = Modifier.fillMaxWidth()
                     )
                     Message(state)
-                    Button(
+                    AppButton(
                         onClick = { submitted = true; if (Validators.emailError(email) == null) vm.requestOtp(email) },
                         enabled = !state.loading, modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) { Busy(state.loading, "Send OTP") }
-                    OutlinedButton(
+                    AppOutlinedButton(
                         onClick = { submitted = true; if (Validators.emailError(email) == null) vm.sendResetLink(email) },
                         enabled = !state.loading, modifier = Modifier.fillMaxWidth()
                     ) { Text("Email me a reset link instead (free plan)") }
@@ -61,28 +69,28 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
                     val pwErr = if (submitted) Validators.passwordError(pw) else null
                     val cErr = if (submitted) Validators.confirmError(pw, confirm) else null
                     Message(state)
-                    OutlinedTextField(
+                    AppTextField(
                         value = otp, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) otp = it },
                         singleLine = true, label = { Text("6-digit code") }, isError = otpErr != null,
                         supportingText = { otpErr?.let { Text(it) } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    AppTextField(
                         value = pw, onValueChange = { pw = it }, singleLine = true,
                         label = { Text("New password") }, isError = pwErr != null,
                         supportingText = { pwErr?.let { Text(it) } },
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    AppTextField(
                         value = confirm, onValueChange = { confirm = it }, singleLine = true,
                         label = { Text("Confirm new password") }, isError = cErr != null,
                         supportingText = { cErr?.let { Text(it) } },
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Button(
+                    AppButton(
                         onClick = {
                             submitted = true
                             if (Validators.otpError(otp) == null && Validators.passwordError(pw) == null &&
@@ -95,11 +103,13 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
 
                 ForgotStep.DONE -> {
                     Message(state)
-                    Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Back to login") }
+                    AppButton(onClick = onDone, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Back to login") }
                 }
             }
 
             if (state.step != ForgotStep.DONE) TextButton(onClick = onDone) { Text("Cancel") }
+            }
+            }
         }
     }
 }
@@ -112,5 +122,5 @@ private fun Message(state: ForgotUiState) {
 
 @Composable
 private fun Busy(loading: Boolean, label: String) {
-    if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(label)
+    if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current) else Text(label)
 }

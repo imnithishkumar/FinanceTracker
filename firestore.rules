@@ -1,4 +1,5 @@
-// firestore.rules
+// firestore.rules   (REPLACE, then run: firebase deploy --only firestore:rules)
+// Includes the earlier contactId edit, plus recurring rules, goals, day marks and the new transaction fields.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -6,14 +7,20 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
+    // accountId / link are optional so documents written by older versions stay valid.
+    // DEBT_IN / DEBT_OUT are written by the Debts feature.
     function validTx(d) {
-      return d.keys().hasOnly(['amount', 'type', 'category', 'date', 'note'])
+      return d.keys().hasOnly(['amount', 'type', 'category', 'date', 'note', 'accountId', 'link', 'recurringId', 'goalId'])
         && d.keys().hasAll(['amount', 'type', 'category', 'date'])
         && d.amount is number && d.amount > 0 && d.amount < 1000000000000
-        && d.type in ['INCOME', 'EXPENSE']
+        && d.type in ['INCOME', 'EXPENSE', 'DEBT_IN', 'DEBT_OUT']
         && d.category is string && d.category.size() > 0 && d.category.size() <= 30
         && d.date is timestamp
-        && (!('note' in d) || (d.note is string && d.note.size() <= 200));
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200))
+        && (!('accountId' in d) || (d.accountId is string && d.accountId.size() <= 40))
+        && (!('link' in d) || (d.link is string && d.link.size() <= 60))
+        && (!('recurringId' in d) || (d.recurringId is string && d.recurringId.size() <= 40))
+        && (!('goalId' in d) || (d.goalId is string && d.goalId.size() <= 40));
     }
 
     function validCategory(d) {
@@ -23,6 +30,82 @@ service cloud.firestore {
     function validBudget(d) {
       return d.keys().hasOnly(['category', 'limit']) && d.category is string && d.category.size() <= 30
         && d.limit is number && d.limit > 0;
+    }
+
+    function validAccount(d) {
+      return d.keys().hasOnly(['name', 'type', 'openingBalance'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 30
+        && d.type in ['CASH', 'BANK', 'DEBIT_CARD', 'CREDIT_CARD', 'WALLET']
+        && d.openingBalance is number
+        && d.openingBalance > -1000000000000 && d.openingBalance < 1000000000000;
+    }
+
+    function validHabit(d) {
+      return d.keys().hasOnly(['name', 'createdAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 50
+        && d.createdAt is timestamp;
+    }
+
+    function validHabitLog(d) {
+      return d.keys().hasOnly(['habitId', 'date'])
+        && d.habitId is string && d.habitId.size() > 0 && d.habitId.size() <= 40
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function validDebt(d) {
+      return d.keys().hasOnly(['type', 'counterparty', 'amount', 'date', 'dueDate', 'note', 'source', 'contactId'])
+        && d.keys().hasAll(['type', 'counterparty', 'amount', 'date', 'dueDate', 'source'])
+        && d.type in ['BORROWED', 'LENT']
+        && d.counterparty is string && d.counterparty.size() > 0 && d.counterparty.size() <= 40
+        && d.amount is number && d.amount > 0 && d.amount < 1000000000000
+        && d.date is timestamp && d.dueDate is timestamp
+        && d.source in ['CASH', 'ACCOUNT']
+        && (!('contactId' in d) || (d.contactId is string && d.contactId.size() <= 40))
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200));
+    }
+
+    function validDebtPayment(d) {
+      return d.keys().hasOnly(['debtId', 'amount', 'date', 'note', 'source'])
+        && d.keys().hasAll(['debtId', 'amount', 'date', 'source'])
+        && d.debtId is string && d.debtId.size() > 0 && d.debtId.size() <= 40
+        && d.amount is number && d.amount > 0 && d.amount < 1000000000000
+        && d.date is timestamp
+        && d.source in ['CASH', 'ACCOUNT']
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200));
+    }
+
+    function isoDate(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+
+    function validRecurring(d) {
+      return d.keys().hasOnly(['title', 'amount', 'type', 'category', 'accountId', 'note', 'frequency',
+                               'startDate', 'endDate', 'lastGenerated', 'active', 'remind'])
+        && d.keys().hasAll(['title', 'amount', 'type', 'category', 'frequency', 'startDate'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 40
+        && d.amount is number && d.amount > 0 && d.amount < 1000000000000
+        && d.type in ['INCOME', 'EXPENSE']
+        && d.category is string && d.category.size() > 0 && d.category.size() <= 30
+        && d.frequency in ['WEEKLY', 'BIWEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY']
+        && isoDate(d.startDate)
+        && (!('endDate' in d) || d.endDate == '' || isoDate(d.endDate))
+        && (!('lastGenerated' in d) || d.lastGenerated == '' || isoDate(d.lastGenerated))
+        && (!('accountId' in d) || (d.accountId is string && d.accountId.size() <= 40))
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200))
+        && (!('active' in d) || d.active is bool)
+        && (!('remind' in d) || d.remind is bool);
+    }
+
+    function validGoal(d) {
+      return d.keys().hasOnly(['name', 'target', 'deadline', 'createdOn'])
+        && d.keys().hasAll(['name', 'target', 'createdOn'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+        && d.target is number && d.target > 0 && d.target < 1000000000000
+        && (!('deadline' in d) || d.deadline == '' || isoDate(d.deadline))
+        && isoDate(d.createdOn);
+    }
+
+    function validDayMark(d) {
+      return d.keys().hasOnly(['kind', 'date'])
+        && d.kind == 'NO_SPEND' && isoDate(d.date);
     }
 
     match /users/{uid}/transactions/{id} {
@@ -37,9 +120,41 @@ service cloud.firestore {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && validBudget(request.resource.data);
     }
+    match /users/{uid}/accounts/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validAccount(request.resource.data);
+    }
+    match /users/{uid}/habits/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validHabit(request.resource.data);
+    }
+    match /users/{uid}/habitLogs/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validHabitLog(request.resource.data);
+    }
+    match /users/{uid}/debts/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validDebt(request.resource.data);
+    }
+    match /users/{uid}/debtPayments/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validDebtPayment(request.resource.data);
+    }
+
+    match /users/{uid}/recurring/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validRecurring(request.resource.data);
+    }
+    match /users/{uid}/goals/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validGoal(request.resource.data);
+    }
+    match /users/{uid}/dayMarks/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validDayMark(request.resource.data);
+    }
 
     // `passwordOtps` and `mail` are touched only by Cloud Functions (Admin SDK bypasses rules).
-    // Everything else is denied by default.
     match /{document=**} {
       allow read, write: if false;
     }

@@ -1,4 +1,4 @@
-// app/src/main/java/com/nerdants/financetracker/ui/auth/ForgotPasswordViewModel.kt
+// app/src/main/java/com/example/financetracker/ui/auth/ForgotPasswordViewModel.kt
 package com.nerdants.financetracker.ui.auth
 
 import androidx.lifecycle.ViewModel
