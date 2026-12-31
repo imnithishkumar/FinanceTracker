@@ -61,7 +61,7 @@ class ThemeContrastTest {
 
     @Test fun anUnknownSavedPaletteFallsBackToTheDefault() {
         assertEquals(AppPalette.DEFAULT, AppPalette.parse(null))
-        assertEquals(AppPalette.DEFAULT, AppPalette.parse("REMOVED"))
-        assertEquals(AppPalette.GOLD, AppPalette.parse("GOLD"))
+        assertEquals(AppPalette.DEFAULT, AppPalette.parse("VIOLET"))  // removed palette
+        assertEquals(AppPalette.MOCHA, AppPalette.parse("MOCHA"))
     }
 }
