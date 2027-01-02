@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 enum class GoalStatus(val label: String) {
-    ACHIEVED("Achieved"), ON_TRACK("On track"), BEHIND("Behind"), MISSED("Deadline passed"), OPEN("No deadline")
+    ACHIEVED("Achieved"), ON_TRACK("On track"), BEHIND("Behind"), MISSED("Deadline passed"), OPEN("No deadline"), STARTING("Just started")
 }
 
 data class GoalProgress(
@@ -19,6 +19,9 @@ data class GoalProgress(
 )
 
 object Goals {
+    /** A new goal is not called "Behind" in its first month (or first quarter, for a short goal). */
+    private const val GRACE_DAYS = 30L
+
     /**
      * Money tagged to a goal: tagged EXPENSE = money put in, tagged INCOME = money taken back out. Never below zero.
      * (Saving is an outflow from the account in this app, so it is recorded as an expense in the "Savings" category.)
@@ -44,6 +47,7 @@ object Goals {
             deadline == null -> GoalStatus.OPEN
             daysLeft!! < 0 -> GoalStatus.MISSED
             saved + 0.005 >= expected!! -> GoalStatus.ON_TRACK
+            inGrace(createdOn, deadline, today) -> GoalStatus.STARTING
             else -> GoalStatus.BEHIND
         }
         val canPlan = !achieved && daysLeft != null && daysLeft >= 0
@@ -53,5 +57,10 @@ object Goals {
             perWeekNeeded = if (canPlan) remaining / (daysLeft!! / 7.0).coerceAtLeast(1.0) else null,
             expectedByNow = expected
         )
+    }
+
+    private fun inGrace(createdOn: LocalDate, deadline: LocalDate, today: LocalDate): Boolean {
+        val total = ChronoUnit.DAYS.between(createdOn, deadline)
+        return ChronoUnit.DAYS.between(createdOn, today) <= minOf(GRACE_DAYS, total / 4)
     }
 }

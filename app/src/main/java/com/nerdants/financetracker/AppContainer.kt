@@ -9,8 +9,10 @@ import com.nerdants.financetracker.data.local.AppDatabase
 import com.nerdants.financetracker.data.repository.FinanceRepository
 import com.nerdants.financetracker.data.repository.FirestoreDebtLinkRepository
 import com.nerdants.financetracker.data.repository.FirestoreLegacyHabitSource
+import com.nerdants.financetracker.data.repository.FirestoreHabitRepository
 import com.nerdants.financetracker.data.repository.RoomContactRepository
 import com.nerdants.financetracker.data.repository.RoomHabitRepository
+import com.nerdants.financetracker.data.repository.SyncedHabitRepository
 import com.nerdants.financetracker.domain.repository.ContactRepository
 import com.nerdants.financetracker.domain.repository.DebtLinkRepository
 import com.nerdants.financetracker.domain.repository.DeviceContactsSource
@@ -43,7 +45,13 @@ class AppContainer(private val app: Application) {
     val database: AppDatabase by lazy { AppDatabase.build(app) }
     private val financeRepository: FinanceRepository by lazy { FinanceRepository() }
 
-    val habitRepository: HabitRepository by lazy { RoomHabitRepository(database, uidOrEmpty) }
+    private val syncedHabits by lazy {
+        SyncedHabitRepository(
+            local = RoomHabitRepository(database, uidOrEmpty), cloud = FirestoreHabitRepository(uidOrEmpty),
+            isMoved = { prefs().getBoolean(cloudKey(), false) }, markMoved = { prefs().edit().putBoolean(cloudKey(), true).apply() }
+        )
+    }
+    val habitRepository: HabitRepository get() = syncedHabits
     val contactRepository: ContactRepository by lazy { RoomContactRepository(database, uidOrEmpty) }
     val deviceContacts: DeviceContactsSource by lazy { AndroidDeviceContactsSource(app) }
     val debtLinks: DebtLinkRepository by lazy { FirestoreDebtLinkRepository(financeRepository, currentUid) }
@@ -64,6 +72,17 @@ class AppContainer(private val app: Application) {
     val deleteHabit by lazy { DeleteHabitUseCase(habitRepository, reminderScheduler) }
     val toggleCompletion by lazy { ToggleCompletionUseCase(habitRepository) }
     val importLegacyHabits by lazy { ImportLegacyHabitsUseCase(legacyHabits, habitRepository, reminderScheduler) }
+
+    /**
+     * Copies habits from this phone to the user's account once. Safe to call at every start; fails quietly when offline.
+     * Habits already in the account came from another phone, where the import of old habits has been done.
+     */
+    suspend fun moveHabitsToCloud() {
+        val hadHabits = syncedHabits.moveToCloud() ?: return
+        if (hadHabits) markLegacyHabitsImported()
+        reminderScheduler.rescheduleAll(habitRepository.allHabits())
+    }
+    private fun cloudKey() = "habits_in_cloud_${uidOrEmpty()}"
 
     /** Remembers that the one-time copy of old Firestore habits into Room has run (per user). */
     fun legacyHabitsImported(): Boolean = prefs().getBoolean(importKey(), false)

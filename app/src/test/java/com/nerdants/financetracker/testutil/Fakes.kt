@@ -7,6 +7,7 @@ import com.nerdants.financetracker.domain.model.ContactSource
 import com.nerdants.financetracker.domain.model.DeviceContact
 import com.nerdants.financetracker.domain.model.Habit
 import com.nerdants.financetracker.domain.model.Schedule
+import com.nerdants.financetracker.domain.repository.CloudHabitRepository
 import com.nerdants.financetracker.domain.repository.ContactRepository
 import com.nerdants.financetracker.domain.repository.DebtLinkRepository
 import com.nerdants.financetracker.domain.repository.DeviceContactsSource
@@ -57,6 +58,19 @@ class FakeHabitRepository : HabitRepository {
         this.habits.value = this.habits.value + fresh
         this.completions.value = this.completions.value + completions.mapValues { (k, v) -> this.completions.value[k].orEmpty() + v }
         return fresh.size
+    }
+}
+
+class FakeCloudHabits(private val store: FakeHabitRepository = FakeHabitRepository()) : CloudHabitRepository, HabitRepository by store {
+    val habits get() = store.habits
+    val completions get() = store.completions
+    var offline = false
+    var duringUpload: suspend () -> Unit = {}
+    override suspend fun isEmptyOnServer(): Boolean { if (offline) error("offline"); return store.habits.value.isEmpty() }
+    override suspend fun upload(habits: List<Habit>, completions: Map<String, Set<LocalDate>>) {
+        if (offline) error("offline")
+        habits.forEach { h -> store.upsertHabit(h); completions[h.id].orEmpty().forEach { store.setCompleted(h.id, it, true) } }
+        duringUpload().also { duringUpload = {} }
     }
 }
 

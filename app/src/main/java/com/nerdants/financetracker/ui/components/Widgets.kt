@@ -155,14 +155,15 @@ private fun Modifier.scrollbar(state: ScrollState, color: Color): Modifier = dra
     }
 }
 
+/** Also used to rename: [initial] is the current name. */
 @Composable
-fun AddCategoryDialog(existing: List<String>, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by remember { mutableStateOf("") }
+fun AddCategoryDialog(existing: List<String>, onDismiss: () -> Unit, onConfirm: (String) -> Unit, initial: String = "") {
+    var name by remember { mutableStateOf(initial) }
     var submitted by remember { mutableStateOf(false) }
     val error = if (submitted) Validators.categoryError(name, existing) else null
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New category") },
+        title = { Text(if (initial.isEmpty()) "New category" else "Rename category") },
         text = {
             AppTextField(
                 value = name, onValueChange = { name = it }, singleLine = true,
@@ -174,7 +175,7 @@ fun AddCategoryDialog(existing: List<String>, onDismiss: () -> Unit, onConfirm: 
             TextButton(onClick = {
                 submitted = true
                 if (Validators.categoryError(name, existing) == null) onConfirm(name.trim())
-            }) { Text("Add") }
+            }) { Text(if (initial.isEmpty()) "Add" else "Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )

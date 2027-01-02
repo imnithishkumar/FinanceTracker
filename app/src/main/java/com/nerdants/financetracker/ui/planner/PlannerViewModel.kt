@@ -8,8 +8,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.nerdants.financetracker.data.model.*
 import com.nerdants.financetracker.data.repository.FinanceRepository
 import com.nerdants.financetracker.domain.finance.DebtLite
-import com.nerdants.financetracker.domain.finance.Frequency
 import com.nerdants.financetracker.domain.finance.Recurrence
+import com.nerdants.financetracker.domain.finance.RecurringSpec
 import com.nerdants.financetracker.domain.finance.TxRow
 import com.nerdants.financetracker.util.toFriendlyMessage
 import com.nerdants.financetracker.work.ReminderRunner
@@ -90,7 +90,7 @@ class PlannerViewModel(
     }
 
     private fun attemptKey(rule: RecurringRule, last: LocalDate) =
-        "${rule.id}|${rule.startDate}|${rule.frequency}|${rule.lastGenerated}|$last"
+        "${rule.id}|${rule.startDate}|${rule.frequency}|${rule.daysMask}|${rule.marketDays}|${rule.lastGenerated}|$last"
 
     private fun triggerRegeneration() {
         val today = LocalDate.now()
@@ -104,14 +104,14 @@ class PlannerViewModel(
     // ------------------------------------------------------------------ recurring
     fun saveRule(
         existing: RecurringRule?, title: String, amount: Double, type: TxType, category: String, accountId: String,
-        note: String, frequency: Frequency, start: LocalDate, end: LocalDate?, remind: Boolean
+        note: String, spec: RecurringSpec, remind: Boolean
     ) {
-        if (end != null && end.isBefore(start)) { _message.value = "The end date can't be before the start date"; return }
+        if (spec.end != null && spec.end.isBefore(spec.start)) { _message.value = "The end date can't be before the start date"; return }
         // Past entries are kept, so a changed schedule only adds entries from today on (see Recurrence.lastGeneratedAfterEdit).
-        val last = existing?.toSpec()?.let { Recurrence.lastGeneratedAfterEdit(it, start, frequency, LocalDate.now()) }
+        val last = existing?.toSpec()?.let { Recurrence.lastGeneratedAfterEdit(it, spec, LocalDate.now()) }
         repo.saveRecurring(
-            uid, existing?.id, title.trim(), amount, type, category.trim(), accountId, note.trim(), frequency.name,
-            start, end, last, existing?.active ?: true, remind, onError
+            uid, existing?.id, title.trim(), amount, type, category.trim(), accountId, note.trim(),
+            spec.copy(lastGenerated = last), existing?.active ?: true, remind, onError
         )
         _message.value = if (existing == null) "Recurring rule saved" else "Recurring rule updated"
     }

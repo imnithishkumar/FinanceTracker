@@ -3,19 +3,26 @@
 package com.nerdants.financetracker.ui.main
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
 import com.nerdants.financetracker.data.model.*
 import com.nerdants.financetracker.data.repository.FinanceRepository
+import com.nerdants.financetracker.domain.finance.EntryDrafts
+import com.nerdants.financetracker.domain.finance.EntryForm
 import com.nerdants.financetracker.domain.finance.TxRow
+import com.nerdants.financetracker.domain.finance.isFixedCategory
+import com.nerdants.financetracker.domain.finance.startAccount
+import com.nerdants.financetracker.domain.finance.visibleCategories
 import com.nerdants.financetracker.util.DateFilter
 import com.nerdants.financetracker.util.LiveLoads
 import com.nerdants.financetracker.util.LoadState
 import com.nerdants.financetracker.util.Money
 import com.nerdants.financetracker.util.NotificationHelper
 import com.nerdants.financetracker.util.toFriendlyMessage
+import com.nerdants.financetracker.util.toInputString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -38,6 +45,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    /** What is typed in the Add tab: a new entry, or the one being edited. */
+    private val drafts = EntryDrafts()
+    val form: StateFlow<EntryForm> = drafts.form
+    fun changeForm(f: EntryForm) = drafts.change(f)
+
     /** Transaction currently being edited in the Add tab (null = adding a new one). */
     private val _editing = MutableStateFlow<Transaction?>(null)
     val editing: StateFlow<Transaction?> = _editing.asStateFlow()
@@ -59,7 +71,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val categories: StateFlow<List<String>> = repo.categories(uid)
         .catch { emit(emptyList()) }
-        .map { custom -> (DEFAULT_CATEGORIES + custom).distinctBy { it.lowercase() } }
+        .map { stored -> visibleCategories(DEFAULT_CATEGORIES, stored) }
         .share(DEFAULT_CATEGORIES)
 
     val budgets: StateFlow<List<Budget>> = repo.budgets(uid)
@@ -192,6 +204,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.share(DebtSummary())
 
+    private val prefs = app.getSharedPreferences("entry", Context.MODE_PRIVATE)
+    private val lastAccount = MutableStateFlow(prefs.getString("last_account_$uid", null))
+    /** Account a new entry starts with: the one used last. */
+    val startAccountId: StateFlow<String> = combine(lastAccount, rows, accounts) { last, r, accs ->
+        startAccount(last, r, accs.map { it.id }.toSet(), DEFAULT_ACCOUNT_ID)
+    }.share(DEFAULT_ACCOUNT_ID)
+
     init {
         // Re-evaluate "today" (status / overdue) while the app stays open past midnight.
         viewModelScope.launch { while (true) { delay(60_000); refreshToday() } }
@@ -214,11 +233,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         goalId: String = ""
     ) {
         repo.addTransaction(uid, amount, type, category.trim(), date, note.trim(), accountId, onError, goalId)
+        prefs.edit().putString("last_account_$uid", accountId).apply()
+        lastAccount.value = accountId
+        drafts.clear()
         _message.value = "Saved"
     }
 
-    fun startEdit(t: Transaction) { _editing.value = t }
-    fun cancelEdit() { _editing.value = null }
+    fun startEdit(t: Transaction) {
+        drafts.startEdit(
+            EntryForm(t.amount.toInputString(), t.isIncome, t.category, t.effectiveAccountId, t.goalId, t.date.toCalendarDate(), t.note)
+        )
+        _editing.value = t
+    }
+    /** Also called when the Add tab is left, so an old entry is never open there by surprise. */
+    fun endEdit() { _editing.value = null; drafts.endEdit() }
 
     fun updateTransaction(
         id: String, amount: Double, type: TxType, category: String, date: LocalDate, note: String, accountId: String,
@@ -226,7 +254,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         val recurringId = transactions.value.firstOrNull { it.id == id }?.recurringId.orEmpty()
         repo.updateTransaction(uid, id, amount, type, category.trim(), date, note.trim(), accountId, onError, goalId, recurringId)
-        _editing.value = null
+        endEdit()
         _message.value = "Updated"
     }
 
@@ -235,11 +263,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _message.value = "Delete this entry from the Debts tab so balances stay in sync"
             return
         }
-        if (_editing.value?.id == id) _editing.value = null
+        if (_editing.value?.id == id) endEdit()
         repo.deleteTransaction(uid, id, onError)
+        _message.value = "Entry deleted"
     }
 
     fun addCategory(name: String) = repo.addCategory(uid, name, onError)
+
+    fun categoryUses(name: String): Int = entriesIn(name).size
+    private fun entriesIn(name: String) =
+        transactions.value.filter { (it.isExpense || it.isIncome) && it.category.equals(name, ignoreCase = true) }
+
+    /** Entries, recurring rules and the budget follow the new name. */
+    fun renameCategory(from: String, to: String) { changeCategory(from, to.trim(), rename = true); _message.value = "Category renamed" }
+
+    /** Entries and recurring rules move to [moveTo]; the category's own budget is removed. */
+    fun deleteCategory(name: String, moveTo: String) { changeCategory(name, moveTo, rename = false); _message.value = "Category deleted" }
+
+    private fun changeCategory(from: String, to: String, rename: Boolean) {
+        if (isFixedCategory(from)) return
+        repo.replaceCategory(
+            uid, from, to, builtIn = DEFAULT_CATEGORIES.any { it.equals(from, ignoreCase = true) }, rename = rename,
+            txIds = entriesIn(from).map { it.id },
+            ruleIds = recurringRules.value.filter { it.category.equals(from, ignoreCase = true) }.map { it.id },
+            budget = budgets.value.firstOrNull { it.category.equals(from, ignoreCase = true) }, onError = onError
+        )
+        if (form.value.category.equals(from, ignoreCase = true)) changeForm(form.value.copy(category = to))
+    }
     fun setBudget(category: String?, limit: Double) = repo.setBudget(uid, category, limit, onError)
 
     /** The budget just deleted, offered for Undo. */
@@ -252,8 +302,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun undoDeleteBudget(b: Budget) = setBudget(b.category.ifBlank { null }, b.limit)
     fun clearDeletedBudget(b: Budget) { _deletedBudget.compareAndSet(b, null) }
 
-    fun saveAccount(id: String?, name: String, type: AccountType, openingBalance: Double) =
-        repo.saveAccount(uid, id, name.trim(), type, openingBalance, onError)
+    fun saveAccount(id: String?, name: String, type: AccountType, openingBalance: Double, creditLimit: Double?) =
+        repo.saveAccount(uid, id, name.trim(), type, openingBalance, creditLimit, onError)
 
     /** Moves the account's transactions and recurring rules to [moveToId] and deletes it. The default account can't be deleted. */
     fun deleteAccount(accountId: String, moveToId: String) {

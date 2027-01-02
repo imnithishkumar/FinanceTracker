@@ -21,6 +21,14 @@ interface HabitRepository {
     suspend fun importIfAbsent(habits: List<Habit>, completions: Map<String, Set<LocalDate>>): Int
 }
 
+/** Habits stored in the user's account, so they survive a new phone or a reinstall. */
+interface CloudHabitRepository : HabitRepository {
+    /** Asks the server, never the cache. Fails when offline. */
+    suspend fun isEmptyOnServer(): Boolean
+    /** Adds or updates habits and their days and returns once the server has confirmed it. */
+    suspend fun upload(habits: List<Habit>, completions: Map<String, Set<LocalDate>>)
+}
+
 interface ContactRepository {
     fun observeContacts(): Flow<List<Contact>>
     fun observeContact(id: String): Flow<Contact?>

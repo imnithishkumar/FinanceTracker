@@ -49,7 +49,8 @@ fun RecurringRule.toSpec(): RecurringSpec? {
     return RecurringSpec(
         start = start, frequency = Frequency.parse(frequency),
         end = endDate.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-        lastGenerated = lastGenerated.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        lastGenerated = lastGenerated.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        daysMask = daysMask, marketDays = marketDays
     )
 }
 

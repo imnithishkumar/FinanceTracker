@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -34,6 +35,8 @@ sealed interface HabitsUiState {
     data class Error(val message: String) : HabitsUiState
 }
 
+private const val CLOUD_TIMEOUT_MS = 20_000L
+
 class HabitsViewModel(
     observeDashboard: ObserveDashboardUseCase,
     private val saveHabit: SaveHabitUseCase,
@@ -42,6 +45,7 @@ class HabitsViewModel(
     private val importLegacy: ImportLegacyHabitsUseCase,
     private val legacyImported: () -> Boolean,
     private val markLegacyImported: () -> Unit,
+    private val moveToCloud: suspend () -> Unit = {},
     private val clock: () -> LocalDate = { LocalDate.now() }
 ) : ViewModel() {
 
@@ -69,6 +73,10 @@ class HabitsViewModel(
     init {
         // One-time copy of habits stored by the previous (Firestore) version. Nothing is deleted there.
         viewModelScope.launch {
+            // Habits used to be stored on this phone only. Offline this gives up after a while and runs at the next start.
+            try { withTimeoutOrNull(CLOUD_TIMEOUT_MS) { moveToCloud() } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { /* not copied yet: everything keeps working from this phone */ }
             if (!legacyImported()) {
                 runCatching { importLegacy() }
                     .onSuccess { if (it.found > 0) markLegacyImported() }     // retry next launch if nothing was readable yet

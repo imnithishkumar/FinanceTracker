@@ -21,12 +21,14 @@ import com.nerdants.financetracker.ui.components.DropdownField
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
 import com.nerdants.financetracker.util.toInputString
+import com.nerdants.financetracker.domain.finance.CreditCard
+import com.nerdants.financetracker.util.Validators
 import kotlin.math.abs
 
 @Composable
 fun AccountsScreen(vm: MainViewModel) {
     val summaries by vm.accountSummaries.collectAsStateWithLifecycle()
-    var editTarget by remember { mutableStateOf<Account?>(null) }
+    var editTarget by remember { mutableStateOf<AccountSummary?>(null) }
     var showNew by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<AccountSummary?>(null) }
 
@@ -42,7 +44,7 @@ fun AccountsScreen(vm: MainViewModel) {
             }
         }
         items(summaries, key = { it.account.id }) { s ->
-            AccountCard(s, onEdit = { editTarget = s.account }, onDelete = { deleteTarget = s })
+            AccountCard(s, onEdit = { editTarget = s }, onDelete = { deleteTarget = s })
         }
     }
 
@@ -50,10 +52,10 @@ fun AccountsScreen(vm: MainViewModel) {
         val editing = editTarget
         AccountDialog(
             existing = editing,
-            otherNames = summaries.map { it.account }.filter { it.id != editing?.id }.map { it.name },
+            otherNames = summaries.map { it.account }.filter { it.id != editing?.account?.id }.map { it.name },
             onDismiss = { showNew = false; editTarget = null },
-            onSave = { name, type, opening ->
-                vm.saveAccount(editing?.id, name, type, opening)
+            onSave = { name, type, opening, limit ->
+                vm.saveAccount(editing?.account?.id, name, type, opening, limit)
                 showNew = false; editTarget = null
             }
         )
@@ -69,8 +71,9 @@ fun AccountsScreen(vm: MainViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> Unit) {
+internal fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> Unit) {
     val type = s.account.accountType
     val negative = s.balance < 0
     val owed = type.isCredit && negative          // credit card: negative balance = amount owed
@@ -92,10 +95,15 @@ private fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> U
                     )
                 }
             }
+            s.available?.let { CardLimit(s, it) }
+            if (s.needsLimit) {
+                Text("This is counted as money you have. If it is what's left of your limit, tap Edit and add the credit limit.",
+                    color = AppDesign.colors.warning, style = MaterialTheme.typography.bodySmall)
+            }
             if (negative && !owed) {
                 Text("Overdrawn", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Stat("Total spent", s.spent)
                 Stat("Spent this month", s.spentThisMonth)
                 Stat("Received", s.income)
@@ -108,6 +116,19 @@ private fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> U
             }
         }
     }
+}
+
+/** How much of the limit is used, and what is left. */
+@Composable
+private fun CardLimit(s: AccountSummary, available: Double) {
+    val limit = s.account.creditLimit ?: return
+    LinearProgressIndicator(
+        progress = { (-s.balance / limit).toFloat().coerceIn(0f, 1f) },
+        color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+        drawStopIndicator = {}, modifier = Modifier.fillMaxWidth()
+    )
+    Text("${Money.format(available)} available of ${Money.format(limit)}", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -130,22 +151,48 @@ private fun accountNameError(name: String, others: List<String>): String? {
     }
 }
 
+private fun amountText(v: String) = v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1
+
 @Composable
-private fun AccountDialog(
-    existing: Account?,
+private fun AmountField(label: String, value: String, onChange: (String) -> Unit, error: String?) = AppTextField(
+    value = value, onValueChange = { if (amountText(it)) onChange(it) },
+    label = { Text(label) }, singleLine = true, isError = error != null, supportingText = { error?.let { Text(it) } },
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth()
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AccountDialog(
+    existing: AccountSummary?,
     otherNames: List<String>,
     onDismiss: () -> Unit,
-    onSave: (String, AccountType, Double) -> Unit
+    onSave: (String, AccountType, Double, Double?) -> Unit
 ) {
-    var name by remember { mutableStateOf(existing?.name.orEmpty()) }
-    var type by remember { mutableStateOf(existing?.accountType ?: AccountType.BANK) }
-    var opening by remember { mutableStateOf(existing?.openingBalance?.let { abs(it).toInputString() } ?: "") }
-    var owed by remember { mutableStateOf((existing?.openingBalance ?: 0.0) < 0) }
+    val account = existing?.account
+    val movement = existing?.movement ?: 0.0
+    var name by remember { mutableStateOf(account?.name.orEmpty()) }
+    var type by remember { mutableStateOf(account?.accountType ?: AccountType.BANK) }
     var submitted by remember { mutableStateOf(false) }
 
+    // ---- cash, bank, debit card, wallet: the opening balance
+    var opening by remember { mutableStateOf(account?.openingBalance?.let { abs(it).toInputString() } ?: "") }
+    var overdrawn by remember { mutableStateOf((account?.openingBalance ?: 0.0) < 0) }
+    val openingAbs = if (opening.isBlank()) 0.0 else opening.toDoubleOrNull()?.takeIf { it < 1e12 }
+
+    // ---- credit card: what the bank shows TODAY. A card saved without a limit most likely holds the available amount.
+    val balance = existing?.balance ?: 0.0
+    var limitText by remember { mutableStateOf(account?.creditLimit?.toInputString().orEmpty()) }
+    var knowsAvailable by remember { mutableStateOf(existing == null || account?.creditLimit != null || existing.needsLimit) }
+    var availableText by remember { mutableStateOf((existing?.available ?: balance.takeIf { existing?.needsLimit == true })?.coerceAtLeast(0.0)?.toInputString().orEmpty()) }
+    var owedText by remember { mutableStateOf(if (existing != null && balance < 0) (-balance).toInputString() else "") }
+    val limit = Validators.amountOrNull(limitText)
+    val available = availableText.toDoubleOrNull()
+    val owedNow: Double? = if (knowsAvailable) { if (limit != null && available != null) CreditCard.owed(limit, available) else null }
+        else if (owedText.isBlank()) 0.0 else owedText.toDoubleOrNull()?.takeIf { it < 1e12 }
+    val card = type.isCredit
+    val limitMissing = limit == null && (knowsAvailable || limitText.isNotBlank())
+
     val nameErr = if (submitted) accountNameError(name, otherNames) else null
-    val openingAbs = if (opening.isBlank()) 0.0 else opening.toDoubleOrNull()
-    val openingErr = if (submitted && (openingAbs == null || openingAbs >= 1e12)) "Enter a valid amount" else null
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
@@ -155,31 +202,49 @@ private fun AccountDialog(
                 AppTextField(
                     value = name, onValueChange = { name = it }, singleLine = true,
                     label = { Text("Name (e.g. HDFC Credit Card)") }, isError = nameErr != null,
-                    supportingText = { nameErr?.let { Text(it) } }
+                    supportingText = { nameErr?.let { Text(it) } }, modifier = Modifier.fillMaxWidth()
                 )
                 DropdownField(
                     label = "Type", value = type.label,
                     options = AccountType.entries.map { it.label },
                     onSelect = { l -> type = AccountType.entries.first { it.label == l } }
                 )
-                AppTextField(
-                    value = opening,
-                    onValueChange = { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) opening = v },
-                    label = { Text("Opening balance") }, singleLine = true, isError = openingErr != null,
-                    supportingText = { openingErr?.let { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = owed, onCheckedChange = { owed = it })
-                    Text("I owe this amount (e.g. card balance due, overdraft)")
+                if (card) {
+                    AmountField("Credit limit", limitText, { limitText = it }, if (submitted && limitMissing) "Enter the card's total limit" else null)
+                    Text("What does your bank app show now?", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppFilterChip(selected = knowsAvailable, onClick = { knowsAvailable = true }, label = { Text("Available limit") })
+                        AppFilterChip(selected = !knowsAvailable, onClick = { knowsAvailable = false }, label = { Text("Amount I owe") })
+                    }
+                    if (knowsAvailable) AmountField("Available limit now", availableText, { availableText = it },
+                        if (submitted && available == null) "Enter what is left of the limit" else null)
+                    else AmountField("Amount I owe now", owedText, { owedText = it }, if (submitted && owedNow == null) "Enter a valid amount" else null)
+                    owedNow?.let {
+                        Text(
+                            when {
+                                it > 0.005 -> "You owe ${Money.format(it)} on this card. It lowers your total balance."
+                                it < -0.005 -> "You paid ${Money.format(-it)} too much, so the card owes you."
+                                else -> "You owe nothing on this card."
+                            }, fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else {
+                    AmountField("Opening balance", opening, { opening = it }, if (submitted && openingAbs == null) "Enter a valid amount" else null)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = overdrawn, onCheckedChange = { overdrawn = it })
+                        Text("This account was overdrawn (below zero)")
+                    }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 submitted = true
-                if (accountNameError(name, otherNames) == null && openingAbs != null && openingAbs < 1e12) {
-                    onSave(name.trim(), type, if (owed) -openingAbs else openingAbs)
+                val nameOk = accountNameError(name, otherNames) == null
+                if (card) {
+                    if (nameOk && owedNow != null && !limitMissing) onSave(name.trim(), type, CreditCard.openingBalance(owedNow, movement), limit)
+                } else if (nameOk && openingAbs != null) {
+                    onSave(name.trim(), type, if (overdrawn) -openingAbs else openingAbs, null)
                 }
             }) { Text("Save") }
         },

@@ -24,7 +24,8 @@ service cloud.firestore {
     }
 
     function validCategory(d) {
-      return d.keys().hasOnly(['name']) && d.name is string && d.name.size() > 0 && d.name.size() <= 30;
+      return d.keys().hasOnly(['name', 'hidden']) && d.name is string && d.name.size() > 0 && d.name.size() <= 30
+        && (!('hidden' in d) || d.hidden is bool);
     }
 
     function validBudget(d) {
@@ -33,17 +34,32 @@ service cloud.firestore {
     }
 
     function validAccount(d) {
-      return d.keys().hasOnly(['name', 'type', 'openingBalance'])
+      return d.keys().hasOnly(['name', 'type', 'openingBalance', 'creditLimit'])
         && d.name is string && d.name.size() > 0 && d.name.size() <= 30
         && d.type in ['CASH', 'BANK', 'DEBIT_CARD', 'CREDIT_CARD', 'WALLET']
         && d.openingBalance is number
-        && d.openingBalance > -1000000000000 && d.openingBalance < 1000000000000;
+        && d.openingBalance > -1000000000000 && d.openingBalance < 1000000000000
+        && (!('creditLimit' in d) || (d.creditLimit is number && d.creditLimit > 0 && d.creditLimit < 1000000000000));
     }
 
     function validHabit(d) {
       return d.keys().hasOnly(['name', 'createdAt'])
         && d.name is string && d.name.size() > 0 && d.name.size() <= 50
         && d.createdAt is timestamp;
+    }
+
+    // Habits with their ticked days (epoch days) in one document.
+    function validHabitEntry(d) {
+      return d.keys().hasOnly(['name', 'icon', 'color', 'frequency', 'daysMask', 'timesPerWeek', 'reminder',
+                               'createdOn', 'sortOrder', 'days'])
+        && d.keys().hasAll(['name', 'icon', 'color', 'frequency', 'createdOn'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+        && d.icon is string && d.icon.size() <= 30
+        && d.color is int
+        && d.frequency in ['DAILY', 'WEEKLY', 'CUSTOM_DAYS']
+        && d.daysMask is int && d.timesPerWeek is int && d.reminder is int && d.sortOrder is int
+        && isoDate(d.createdOn)
+        && (!('days' in d) || (d.days is list && d.days.size() <= 10000));
     }
 
     function validHabitLog(d) {
@@ -78,20 +94,22 @@ service cloud.firestore {
 
     function validRecurring(d) {
       return d.keys().hasOnly(['title', 'amount', 'type', 'category', 'accountId', 'note', 'frequency',
-                               'startDate', 'endDate', 'lastGenerated', 'active', 'remind'])
+                               'startDate', 'endDate', 'lastGenerated', 'active', 'remind', 'daysMask', 'marketDays'])
         && d.keys().hasAll(['title', 'amount', 'type', 'category', 'frequency', 'startDate'])
         && d.title is string && d.title.size() > 0 && d.title.size() <= 40
         && d.amount is number && d.amount > 0 && d.amount < 1000000000000
         && d.type in ['INCOME', 'EXPENSE']
         && d.category is string && d.category.size() > 0 && d.category.size() <= 30
-        && d.frequency in ['WEEKLY', 'BIWEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY']
+        && d.frequency in ['DAILY', 'WEEKDAYS', 'CUSTOM_DAYS', 'WEEKLY', 'BIWEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY']
         && isoDate(d.startDate)
         && (!('endDate' in d) || d.endDate == '' || isoDate(d.endDate))
         && (!('lastGenerated' in d) || d.lastGenerated == '' || isoDate(d.lastGenerated))
         && (!('accountId' in d) || (d.accountId is string && d.accountId.size() <= 40))
         && (!('note' in d) || (d.note is string && d.note.size() <= 200))
         && (!('active' in d) || d.active is bool)
-        && (!('remind' in d) || d.remind is bool);
+        && (!('remind' in d) || d.remind is bool)
+        && (!('daysMask' in d) || (d.daysMask is int && d.daysMask >= 1 && d.daysMask <= 127))
+        && (!('marketDays' in d) || d.marketDays is bool);
     }
 
     function validGoal(d) {
@@ -127,6 +145,10 @@ service cloud.firestore {
     match /users/{uid}/habits/{id} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && validHabit(request.resource.data);
+    }
+    match /users/{uid}/habitList/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validHabitEntry(request.resource.data);
     }
     match /users/{uid}/habitLogs/{id} {
       allow read, delete: if isOwner(uid);

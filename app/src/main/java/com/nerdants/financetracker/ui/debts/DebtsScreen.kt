@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,7 @@ import com.google.firebase.Timestamp
 import com.nerdants.financetracker.data.model.*
 import com.nerdants.financetracker.ui.components.ClickableField
 import com.nerdants.financetracker.ui.components.DropdownField
+import com.nerdants.financetracker.ui.components.LARGE_TEXT
 import com.nerdants.financetracker.ui.contacts.ContactFormDialog
 import com.nerdants.financetracker.ui.contacts.ContactsUiState
 import com.nerdants.financetracker.ui.contacts.ContactsViewModel
@@ -74,15 +76,17 @@ fun DebtsScreen(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SummaryTile("I owe", summary.owed, c.expense, Modifier.weight(1f))
-                    SummaryTile("Owed to me", summary.receivable, c.income, Modifier.weight(1f))
-                    val net = summary.net
+                val net = summary.net
+                val tiles: @Composable (Modifier) -> Unit = { m ->
+                    SummaryTile("I owe", summary.owed, c.expense, m)
+                    SummaryTile("Owed to me", summary.receivable, c.income, m)
                     SummaryTile(
-                        "Net position", abs(net), if (net >= 0) c.income else c.expense, Modifier.weight(1f),
+                        "Net position", abs(net), if (net >= 0) c.income else c.expense, m,
                         prefix = if (net > 0.005) "+" else if (net < -0.005) "−" else ""
                     )
                 }
+                if (LocalDensity.current.fontScale >= LARGE_TEXT) tiles(Modifier.fillMaxWidth())
+                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { tiles(Modifier.weight(1f)) }
                 Text(
                     when {
                         summary.net > 0.005 -> "Overall, others owe you ${Money.format(summary.net)}."
@@ -180,7 +184,7 @@ private fun SummaryTile(label: String, value: Double, valueColor: androidx.compo
 }
 
 @Composable
-private fun DebtCard(
+internal fun DebtCard(
     d: DebtUi, accountName: String?,
     onRepay: () -> Unit, onHistory: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
 ) {
@@ -188,7 +192,14 @@ private fun DebtCard(
     val cs = MaterialTheme.colorScheme
     val borrowed = d.type == DebtType.BORROWED
     val overdue = d.status == DebtStatus.OVERDUE
-    val statusColor = when (d.status) {
+    // Shown instead of "Pending" when there are 3 days or fewer left.
+    val dueSoon = when {
+        d.status == DebtStatus.SETTLED || d.daysToDue !in 0..3 -> null
+        d.daysToDue == 0L -> "Due today"
+        d.daysToDue == 1L -> "Due tomorrow"
+        else -> "Due in ${d.daysToDue} days"
+    }
+    val statusColor = if (dueSoon != null) c.warning else when (d.status) {
         DebtStatus.OVERDUE -> c.expense
         DebtStatus.SETTLED -> c.accentText
         DebtStatus.PARTIALLY_PAID -> c.warning
@@ -213,7 +224,7 @@ private fun DebtCard(
                         style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
                     )
                 }
-                Text(d.status.label, color = statusColor, fontWeight = FontWeight.SemiBold)
+                Text(dueSoon ?: d.status.label, color = statusColor, fontWeight = FontWeight.SemiBold)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Stat("Total", d.debt.amount)

@@ -16,7 +16,7 @@ class RecurringEditTest {
     private val rent = RecurringSpec(d("2026-10-01"), Frequency.MONTHLY, lastGenerated = d("2026-12-01"))
 
     private fun dueAfterEdit(old: RecurringSpec, start: LocalDate, f: Frequency, on: LocalDate = today) =
-        Recurrence.due(RecurringSpec(start, f, old.end, Recurrence.lastGeneratedAfterEdit(old, start, f, on)), on)
+        old.copy(start = start, frequency = f).let { new -> Recurrence.due(new.copy(lastGenerated = Recurrence.lastGeneratedAfterEdit(old, new, on)), on) }
 
     @Test fun changingTheFirstDateAddsNoPastEntries() =
         assertTrue(dueAfterEdit(rent, d("2026-10-05"), Frequency.MONTHLY).isEmpty())
@@ -25,7 +25,7 @@ class RecurringEditTest {
         assertTrue(dueAfterEdit(rent, rent.start, Frequency.BIWEEKLY).isEmpty())
 
     @Test fun theNewScheduleContinuesInTheFuture() {
-        val last = Recurrence.lastGeneratedAfterEdit(rent, d("2026-10-05"), Frequency.MONTHLY, today)
+        val last = Recurrence.lastGeneratedAfterEdit(rent, rent.copy(start = d("2026-10-05")), today)
         assertEquals(d("2027-01-05"), Recurrence.next(RecurringSpec(d("2026-10-05"), Frequency.MONTHLY, lastGenerated = last)))
     }
 
@@ -44,7 +44,7 @@ class RecurringEditTest {
 
     @Test fun aRuleThatNeverAddedAnythingBehavesLikeANewRule() {
         val future = RecurringSpec(d("2027-02-01"), Frequency.MONTHLY)
-        assertNull(Recurrence.lastGeneratedAfterEdit(future, d("2026-11-01"), Frequency.MONTHLY, today))
+        assertNull(Recurrence.lastGeneratedAfterEdit(future, future.copy(start = d("2026-11-01")), today))
         assertEquals(2, dueAfterEdit(future, d("2026-11-01"), Frequency.MONTHLY).size)
     }
 }

@@ -1,21 +1,17 @@
 // app/src/main/java/com/nerdants/financetracker/ui/planner/TransactionsScreen.kt   (NEW)
 package com.nerdants.financetracker.ui.planner
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +21,7 @@ import com.nerdants.financetracker.domain.finance.TxQuery
 import com.nerdants.financetracker.domain.finance.TxRow
 import com.nerdants.financetracker.domain.finance.TxSearch
 import com.nerdants.financetracker.ui.components.DropdownField
+import com.nerdants.financetracker.ui.components.TransactionRow
 import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
@@ -35,6 +32,7 @@ private const val ALL = "All"
 private enum class DatePreset(val label: String) { ALL_TIME("All time"), THIS_MONTH("This month"), LAST_3("Last 3 months"), THIS_YEAR("This year") }
 
 /** Search and filter over ALL transactions (not only the dashboard's date range). Tap a row to edit it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val transactions by vm.transactions.collectAsStateWithLifecycle()
@@ -50,7 +48,6 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     var preset by rememberSaveable { mutableStateOf(DatePreset.ALL_TIME) }
     var sort by rememberSaveable { mutableStateOf(SortOrder.DATE_DESC) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    var deleteTarget by remember { mutableStateOf<Transaction?>(null) }
 
     val today = LocalDate.now()
     val query = TxQuery(
@@ -70,7 +67,6 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val results: List<TxRow> = remember(rows, query, accountNames) { TxSearch.filter(rows, query) { accountNames[it] ?: "Default account" } }
     val totals = remember(results) { TxSearch.totals(results) }
     val byId = remember(transactions) { transactions.associateBy { it.id } }
-    val c = AppDesign.colors
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -87,7 +83,7 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
             )
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("ALL" to "All", "EXPENSE" to "Expenses", "INCOME" to "Income", "DEBT" to "Debts").forEach { (k, l) ->
                     AppFilterChip(selected = type == k, onClick = { type = k }, label = { Text(l) })
                 }
@@ -130,34 +126,11 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         }
         items(results, key = { it.id }) { r ->
             val t = byId[r.id]
-            AppCard(Modifier.fillMaxWidth()) {
-                ListItem(
-                    modifier = Modifier.then(if (t != null) Modifier.clickable { onEdit(t) } else Modifier),
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    headlineContent = { Text(r.category) },
-                    supportingContent = {
-                        Text(listOfNotNull(r.date.pretty(), accountNames[r.accountId] ?: "Default account", r.note.ifBlank { null }).joinToString(" · "), maxLines = 2)
-                    },
-                    trailingContent = {
-                        val inflow = r.isIncome || r.type == "DEBT_IN"
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text((if (inflow) "+" else "−") + Money.format(r.amount),
-                                color = if (inflow) c.income else c.expense, fontWeight = FontWeight.SemiBold)
-                            if (t != null && !r.debtLinked) IconButton(onClick = { deleteTarget = t }) { Icon(Icons.Default.Delete, "Delete") }
-                        }
-                    }
-                )
-            }
+            TransactionRow(
+                r.category,
+                listOfNotNull(r.date.pretty(), accountNames[r.accountId] ?: "Default account", r.note.ifBlank { null }).joinToString(" · "),
+                r.amount, inflow = r.isIncome || r.type == "DEBT_IN", onClick = t?.let { { onEdit(it) } }
+            )
         }
-    }
-
-    deleteTarget?.let { t ->
-        AppAlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete transaction?") },
-            text = { Text("${t.category} · ${Money.format(t.amount)}") },
-            confirmButton = { TextButton(onClick = { vm.deleteTransaction(t.id); deleteTarget = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } }
-        )
     }
 }

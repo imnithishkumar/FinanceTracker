@@ -11,6 +11,9 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Source
 import com.nerdants.financetracker.data.model.*
 import com.nerdants.financetracker.domain.finance.CalendarDate
+import com.nerdants.financetracker.domain.finance.CategoryEntry
+import com.nerdants.financetracker.domain.finance.Frequency
+import com.nerdants.financetracker.domain.finance.RecurringSpec
 import com.nerdants.financetracker.domain.finance.Recurrence
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.channels.awaitClose
@@ -37,8 +40,10 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         col(uid, "transactions").orderBy("date", Query.Direction.DESCENDING)
             .asFlow { it.toObjects(Transaction::class.java) }
 
-    fun categories(uid: String): Flow<List<String>> =
-        col(uid, "categories").asFlow { s -> s.documents.mapNotNull { it.getString("name") } }
+    fun categories(uid: String): Flow<List<CategoryEntry>> =
+        col(uid, "categories").asFlow { s ->
+            s.documents.mapNotNull { d -> d.getString("name")?.let { CategoryEntry(it, d.getBoolean("hidden") == true) } }
+        }
 
     fun budgets(uid: String): Flow<List<Budget>> =
         col(uid, "budgets").asFlow { it.toObjects(Budget::class.java) }
@@ -127,6 +132,36 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             .set(mapOf("name" to name.trim())).addOnFailureListener(onError)
     }
 
+    /**
+     * Renames [from] to [to], or deletes [from] after moving its entries to the existing category [to].
+     * Entries and rules move first and the category itself changes in the last batch, so a failure never hides entries.
+     * A built-in category cannot be deleted, so it is stored as hidden.
+     */
+    fun replaceCategory(
+        uid: String, from: String, to: String, builtIn: Boolean, rename: Boolean,
+        txIds: List<String>, ruleIds: List<String>, budget: Budget?, onError: (Throwable) -> Unit
+    ) {
+        val refs = ruleIds.map { col(uid, "recurring").document(it) } + txIds.map { col(uid, "transactions").document(it) }
+        val chunks = refs.chunked(450).ifEmpty { listOf(emptyList()) }
+        val oldId = from.trim().lowercase(); val newId = to.trim().lowercase()
+        chunks.forEachIndexed { i, chunk ->
+            val b = db.batch()
+            chunk.forEach { b.update(it, "category", to) }
+            if (i == chunks.lastIndex) {
+                if (newId != oldId) {
+                    val old = col(uid, "categories").document(oldId)
+                    if (builtIn) b.set(old, mapOf("name" to from, "hidden" to true)) else b.delete(old)
+                }
+                if (rename) b.set(col(uid, "categories").document(newId), mapOf("name" to to))
+                if (budget != null) {
+                    if (newId != oldId) b.delete(col(uid, "budgets").document(oldId))
+                    if (rename) b.set(col(uid, "budgets").document(newId), mapOf("category" to to, "limit" to budget.limit))
+                }
+            }
+            b.commit().addOnFailureListener(onError)
+        }
+    }
+
     /** category == null -> overall budget. */
     fun setBudget(uid: String, category: String?, limit: Double, onError: (Throwable) -> Unit) {
         val id = category?.trim()?.lowercase() ?: OVERALL_ID
@@ -143,10 +178,12 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
     /** id == null creates a new account. Passing DEFAULT_ACCOUNT_ID materialises/edits the default one. */
     fun saveAccount(
         uid: String, id: String?, name: String, type: AccountType,
-        openingBalance: Double, onError: (Throwable) -> Unit
+        openingBalance: Double, creditLimit: Double?, onError: (Throwable) -> Unit
     ) {
         val ref = col(uid, "accounts").let { if (id != null) it.document(id) else it.document() }
-        ref.set(mapOf("name" to name, "type" to type.name, "openingBalance" to openingBalance))
+        val data = mutableMapOf<String, Any>("name" to name, "type" to type.name, "openingBalance" to openingBalance)
+        if (type.isCredit && creditLimit != null) data["creditLimit"] = creditLimit
+        ref.set(data)
             .addOnFailureListener(onError)
     }
 
@@ -266,16 +303,18 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
     /** id == null creates a rule. The rule's own fields only; generated entries are never touched by an edit. */
     fun saveRecurring(
         uid: String, id: String?, title: String, amount: Double, type: TxType, category: String,
-        accountId: String, note: String, frequency: String, start: LocalDate, end: LocalDate?,
-        lastGenerated: LocalDate?, active: Boolean, remind: Boolean, onError: (Throwable) -> Unit
+        accountId: String, note: String, spec: RecurringSpec, active: Boolean, remind: Boolean, onError: (Throwable) -> Unit
     ) {
         val ref = col(uid, "recurring").let { if (id != null) it.document(id) else it.document() }
+        val days = mutableMapOf<String, Any>()
+        if (spec.frequency == Frequency.CUSTOM_DAYS) days["daysMask"] = spec.daysMask
+        if (spec.marketDays) days["marketDays"] = true
         ref.set(
-            mapOf(
+            days + mapOf(
                 "title" to title, "amount" to amount, "type" to type.name, "category" to category,
-                "accountId" to accountId, "note" to note, "frequency" to frequency,
-                "startDate" to start.toString(), "endDate" to (end?.toString() ?: ""),
-                "lastGenerated" to (lastGenerated?.toString() ?: ""),
+                "accountId" to accountId, "note" to note, "frequency" to spec.frequency.name,
+                "startDate" to spec.start.toString(), "endDate" to (spec.end?.toString() ?: ""),
+                "lastGenerated" to (spec.lastGenerated?.toString() ?: ""),
                 "active" to active, "remind" to remind
             )
         ).addOnFailureListener(onError)

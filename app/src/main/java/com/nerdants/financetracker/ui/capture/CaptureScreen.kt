@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -19,6 +18,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nerdants.financetracker.data.model.*
+import com.nerdants.financetracker.domain.finance.EntryForm
 import com.nerdants.financetracker.domain.finance.quickCategories
 import com.nerdants.financetracker.domain.finance.willOverdraw
 import com.nerdants.financetracker.ui.components.AddCategoryDialog
@@ -27,7 +27,6 @@ import com.nerdants.financetracker.ui.components.DropdownField
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
 import com.nerdants.financetracker.util.Validators
-import com.nerdants.financetracker.util.toInputString
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -35,52 +34,30 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
+fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList(), onEditDone: () -> Unit = {}) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val summaries by vm.accountSummaries.collectAsStateWithLifecycle()
     val editing by vm.editing.collectAsStateWithLifecycle()
     val rows by vm.rows.collectAsStateWithLifecycle()
 
-    var amount by rememberSaveable { mutableStateOf("") }
-    var isIncome by rememberSaveable { mutableStateOf(false) }
-    var category by rememberSaveable { mutableStateOf("") }
-    var accountId by rememberSaveable { mutableStateOf(DEFAULT_ACCOUNT_ID) }
-    var goalId by rememberSaveable { mutableStateOf("") }
-    var epochDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
-    var note by rememberSaveable { mutableStateOf("") }
-    var submitted by rememberSaveable { mutableStateOf(false) }
-    var loadedEditId by rememberSaveable { mutableStateOf<String?>(null) }
+    val startAccountId by vm.startAccountId.collectAsStateWithLifecycle()
+    val form by vm.form.collectAsStateWithLifecycle()
+    fun change(f: EntryForm) = vm.changeForm(f)
+    val amount = form.amount; val isIncome = form.isIncome; val category = form.category; val goalId = form.goalId
+    val submitted = form.submitted
+    val date = form.date ?: LocalDate.now()
     var showDate by remember { mutableStateOf(false) }
     var showNewCat by remember { mutableStateOf(false) }
+    var manageCats by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     val quick = remember(rows, categories, isIncome) { quickCategories(rows, categories, isIncome) }
-
-    // Pre-fill the form when the user taps a transaction on the dashboard.
-    LaunchedEffect(editing?.id) {
-        val e = editing
-        if (e != null && e.id != loadedEditId) {
-            amount = e.amount.toInputString()
-            isIncome = e.isIncome
-            category = e.category
-            accountId = e.effectiveAccountId
-            goalId = e.goalId
-            epochDay = e.date.toCalendarDate().toEpochDay()
-            note = e.note
-            submitted = false
-            loadedEditId = e.id
-        }
-    }
-
-    fun resetForm() {
-        amount = ""; note = ""; goalId = ""; submitted = false; loadedEditId = null
-    }
 
     val parsed = Validators.amountOrNull(amount)
     val amountErr = if (submitted && parsed == null) "Enter an amount greater than 0" else null
     val catErr = submitted && category.isBlank()
-    val date = LocalDate.ofEpochDay(epochDay)
 
-    val selected = summaries.firstOrNull { it.account.id == accountId } ?: summaries.firstOrNull()
+    val selected = summaries.firstOrNull { it.account.id == form.accountId.ifEmpty { startAccountId } } ?: summaries.firstOrNull()
 
     // Balance AFTER this transaction (taking back the old effect when editing a transaction of the same account).
     val projected: Double? = selected?.let { s ->
@@ -106,13 +83,13 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
         Text(if (editing != null) "Edit transaction" else "New transaction", style = MaterialTheme.typography.titleLarge)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppFilterChip(selected = !isIncome, onClick = { isIncome = false }, label = { Text("Expense") })
-            AppFilterChip(selected = isIncome, onClick = { isIncome = true }, label = { Text("Income") })
+            AppFilterChip(selected = !isIncome, onClick = { change(form.copy(isIncome = false)) }, label = { Text("Expense") })
+            AppFilterChip(selected = isIncome, onClick = { change(form.copy(isIncome = true)) }, label = { Text("Income") })
         }
 
         AppTextField(
             value = amount,
-            onValueChange = { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) amount = v },
+            onValueChange = { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) change(form.copy(amount = v)) },
             label = { Text("Amount") }, singleLine = true, isError = amountErr != null,
             supportingText = { amountErr?.let { Text(it) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -121,7 +98,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
 
         CategoryPicker(
             quick = quick, all = categories, selected = category,
-            onSelect = { category = it }, onAddNew = { showNewCat = true }, isError = catErr
+            onSelect = { change(form.copy(category = it)) }, onAddNew = { showNewCat = true }, isError = catErr, onManage = { manageCats = true }
         )
 
         // ---- Account / card ----
@@ -129,12 +106,16 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
             label = "Account / card",
             value = selected?.account?.name.orEmpty(),
             options = summaries.map { it.account.name },
-            onSelect = { name -> summaries.firstOrNull { it.account.name == name }?.let { accountId = it.account.id } }
+            onSelect = { name -> summaries.firstOrNull { it.account.name == name }?.let { change(form.copy(accountId = it.account.id)) } }
         )
         if (selected != null) {
             val credit = selected.account.accountType.isCredit
-            val label = if (credit && selected.balance < 0) "Owed: ${Money.format(-selected.balance)}"
-            else "Balance: ${Money.format(selected.balance)}"
+            val left = selected.available
+            val label = when {
+                credit && left != null -> "Available: ${Money.format(left)} · You owe ${Money.format((-selected.balance).coerceAtLeast(0.0))}"
+                credit && selected.balance < 0 -> "Owed: ${Money.format(-selected.balance)}"
+                else -> "Balance: ${Money.format(selected.balance)}"
+            }
             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (overdraws) {
@@ -151,8 +132,8 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
                 value = goals.firstOrNull { it.id == goalId }?.name ?: none,
                 options = listOf(none) + goals.map { it.name },
                 onSelect = { name ->
-                    goalId = goals.firstOrNull { it.name == name }?.id.orEmpty()
-                    if (goalId.isNotEmpty() && category.isBlank()) category = "Savings"
+                    val id = goals.firstOrNull { it.name == name }?.id.orEmpty()
+                    change(form.copy(goalId = id, category = if (id.isNotEmpty() && category.isBlank()) "Savings" else category))
                 }
             )
         }
@@ -160,7 +141,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
         ClickableField("Date", date.format(DateTimeFormatter.ofPattern("d MMM yyyy")), { showDate = true })
 
         AppTextField(
-            value = note, onValueChange = { if (it.length <= 200) note = it },
+            value = form.note, onValueChange = { if (it.length <= 200) change(form.copy(note = it)) },
             label = { Text("Note (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth()
         )
 
@@ -170,25 +151,37 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppButton(
             onClick = {
-                submitted = true
+                if (!submitted) change(form.copy(submitted = true))
                 if (parsed != null && category.isNotBlank()) {
                     val acc = selected?.account?.id ?: DEFAULT_ACCOUNT_ID
                     val type = if (isIncome) TxType.INCOME else TxType.EXPENSE
                     val e = editing
-                    if (e != null) vm.updateTransaction(e.id, parsed, type, category, date, note, acc, goalId)
-                    else vm.addTransaction(parsed, type, category, date, note, acc, goalId)
-                    resetForm()
+                    if (e != null) { vm.updateTransaction(e.id, parsed, type, category, date, form.note, acc, goalId); onEditDone() }
+                    else vm.addTransaction(parsed, type, category, date, form.note, acc, goalId)
                 }
             },
             modifier = Modifier.fillMaxWidth().height(48.dp)
         ) { Text(if (editing != null) "Update" else "Save") }
 
         if (editing != null) {
-            AppOutlinedButton(onClick = { vm.cancelEdit(); resetForm() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Cancel edit")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppOutlinedButton(onClick = { vm.endEdit(); onEditDone() }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                AppOutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }
+    }
+
+    if (confirmDelete) editing?.let { t ->
+        AppAlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete transaction?") },
+            text = { Text("${t.category} · ${Money.format(t.amount)}") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteTransaction(t.id); onEditDone() }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+        )
     }
 
     if (showDate) {
@@ -200,7 +193,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
             confirmButton = {
                 TextButton(onClick = {
                     st.selectedDateMillis?.let {
-                        epochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                        change(form.copy(date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()))
                     }
                     showDate = false
                 }) { Text("OK") }
@@ -213,7 +206,14 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList()) {
         AddCategoryDialog(
             existing = categories,
             onDismiss = { showNewCat = false },
-            onConfirm = { name -> vm.addCategory(name); category = name; showNewCat = false }
+            onConfirm = { name -> vm.addCategory(name); change(form.copy(category = name)); showNewCat = false }
+        )
+    }
+
+    if (manageCats) {
+        ManageCategoriesDialog(
+            categories = categories, uses = vm::categoryUses, onAdd = vm::addCategory,
+            onRename = vm::renameCategory, onDelete = vm::deleteCategory, onDismiss = { manageCats = false }
         )
     }
 }

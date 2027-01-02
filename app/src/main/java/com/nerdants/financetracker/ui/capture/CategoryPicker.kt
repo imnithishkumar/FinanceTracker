@@ -4,7 +4,9 @@ package com.nerdants.financetracker.ui.capture
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nerdants.financetracker.ui.components.DropdownField
@@ -15,12 +17,15 @@ import com.nerdants.financetracker.ui.design.AppFilterChip
 @Composable
 internal fun CategoryPicker(
     quick: List<String>, all: List<String>, selected: String,
-    onSelect: (String) -> Unit, onAddNew: () -> Unit, isError: Boolean
+    onSelect: (String) -> Unit, onAddNew: () -> Unit, isError: Boolean, onManage: () -> Unit = {}
 ) {
     var showAll by remember { mutableStateOf(false) }
     val chips = if (selected.isBlank() || quick.any { it.equals(selected, ignoreCase = true) }) quick else listOf(selected) + quick
     Column {
-        Text("Category", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Category", style = MaterialTheme.typography.labelLarge)
+            TextButton(onClick = onManage) { Text("Edit categories") }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             chips.forEach { c ->
                 AppFilterChip(selected = c.equals(selected, ignoreCase = true), onClick = { onSelect(c); showAll = false }, label = { Text(c) })

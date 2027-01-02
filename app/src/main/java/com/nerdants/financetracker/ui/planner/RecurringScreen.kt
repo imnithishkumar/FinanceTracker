@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -20,6 +25,7 @@ import com.nerdants.financetracker.data.model.DEFAULT_ACCOUNT_ID
 import com.nerdants.financetracker.data.model.RecurringRule
 import com.nerdants.financetracker.data.model.TxType
 import com.nerdants.financetracker.domain.finance.Frequency
+import com.nerdants.financetracker.domain.finance.MarketCalendar
 import com.nerdants.financetracker.domain.finance.Recurrence
 import com.nerdants.financetracker.domain.finance.RecurringSpec
 import com.nerdants.financetracker.ui.components.AddCategoryDialog
@@ -30,8 +36,12 @@ import com.nerdants.financetracker.util.Money
 import com.nerdants.financetracker.util.Validators
 import com.nerdants.financetracker.util.toInputString
 import com.nerdants.financetracker.work.toSpec
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecurringScreen(vm: MainViewModel, planner: PlannerViewModel) {
     val rules by planner.rules.collectAsStateWithLifecycle()
@@ -62,7 +72,7 @@ fun RecurringScreen(vm: MainViewModel, planner: PlannerViewModel) {
                         Text((if (income) "+" else "−") + Money.format(r.amount), color = if (income) c.income else c.expense, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        listOf(Frequency.parse(r.frequency).label, r.category, accountNames[r.accountId.ifBlank { DEFAULT_ACCOUNT_ID }] ?: "Default account").joinToString(" · "),
+                        listOfNotNull(repeatLabel(r), if (r.marketDays) "market days" else null, r.category, accountNames[r.accountId.ifBlank { DEFAULT_ACCOUNT_ID }] ?: "Default account").joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
@@ -72,9 +82,9 @@ fun RecurringScreen(vm: MainViewModel, planner: PlannerViewModel) {
                             else -> "Next: ${next.pretty()}"
                         }, fontWeight = FontWeight.SemiBold
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(r.active, { planner.setRuleActive(r, it) }); Text("Active")
-                        if (!income) { Spacer(Modifier.width(8.dp)); Switch(r.remind, { planner.setRuleRemind(r, it) }); Text("Remind me") }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Labelled("Active") { Switch(r.active, { planner.setRuleActive(r, it) }) }
+                        if (!income) Labelled("Remind me") { Switch(r.remind, { planner.setRuleRemind(r, it) }) }
                     }
                     Row { TextButton(onClick = { editor = r }) { Text("Edit") }; TextButton(onClick = { delete = r }) { Text("Delete") } }
                 }
@@ -84,7 +94,7 @@ fun RecurringScreen(vm: MainViewModel, planner: PlannerViewModel) {
 
     if (creating || editor != null) {
         RuleDialog(editor, vm, onDismiss = { creating = false; editor = null }) { args ->
-            planner.saveRule(editor, args.title, args.amount, args.type, args.category, args.accountId, args.note, args.frequency, args.start, args.end, args.remind)
+            planner.saveRule(editor, args.title, args.amount, args.type, args.category, args.accountId, args.note, args.spec, args.remind)
             creating = false; editor = null
         }
     }
@@ -99,10 +109,56 @@ fun RecurringScreen(vm: MainViewModel, planner: PlannerViewModel) {
     }
 }
 
+@Composable
+private fun Labelled(text: String, control: @Composable () -> Unit) =
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { control(); Text(text) }
+
 private class RuleArgs(
     val title: String, val amount: Double, val type: TxType, val category: String, val accountId: String,
-    val note: String, val frequency: Frequency, val start: LocalDate, val end: LocalDate?, val remind: Boolean
+    val note: String, val spec: RecurringSpec, val remind: Boolean
 )
+
+private val DAY_NAMES = DayOfWeek.entries.map { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
+
+private fun repeatLabel(r: RecurringRule): String {
+    val f = Frequency.parse(r.frequency)
+    return if (f == Frequency.CUSTOM_DAYS) DAY_NAMES.filterIndexed { i, _ -> (r.daysMask shr i) and 1 == 1 }.joinToString(", ") else f.label
+}
+
+/** Repeat, weekdays and market days: what makes a SIP land on the day the money really leaves. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RepeatPicker(spec: RecurringSpec, onChange: (RecurringSpec) -> Unit, showError: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DropdownField("Repeats", spec.frequency.label, Frequency.entries.map { it.label },
+            { l -> onChange(spec.copy(frequency = Frequency.entries.first { it.label == l })) })
+        if (spec.frequency == Frequency.CUSTOM_DAYS) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DAY_NAMES.forEachIndexed { i, name ->
+                    val bit = 1 shl i
+                    val on = spec.daysMask and bit != 0
+                    FilterChip(selected = on, onClick = { onChange(spec.copy(daysMask = spec.daysMask xor bit)) }, label = { Text(name) },
+                        leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null)
+                }
+            }
+            if (showError && spec.daysMask == 0) Text("Choose at least one day", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Switch(spec.marketDays, { onChange(spec.copy(marketDays = it)) })
+            Column {
+                Text("Market working days only")
+                Text(
+                    if (spec.frequency.isDaily) "For mutual funds: skips Saturdays, Sundays and market holidays."
+                    else "For SIPs: if the date is a weekend or market holiday, the entry is added on the next working day.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (spec.marketDays && !MarketCalendar.hasHolidayList(LocalDate.now().year))
+                    Text("This year's market holidays are not in the app yet, so only weekends are skipped.",
+                        style = MaterialTheme.typography.bodySmall, color = AppDesign.colors.warning)
+            }
+        }
+    }
+}
 
 @Composable
 private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: () -> Unit, onSave: (RuleArgs) -> Unit) {
@@ -113,9 +169,9 @@ private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: (
     var income by remember { mutableStateOf(existing?.type == TxType.INCOME.name) }
     var category by remember { mutableStateOf(existing?.category.orEmpty()) }
     var accountId by remember { mutableStateOf(existing?.accountId?.ifBlank { DEFAULT_ACCOUNT_ID } ?: DEFAULT_ACCOUNT_ID) }
-    var frequency by remember { mutableStateOf(existing?.let { Frequency.parse(it.frequency) } ?: Frequency.MONTHLY) }
-    var start by remember { mutableStateOf(existing?.startDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()) }
-    var end by remember { mutableStateOf(existing?.endDate?.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }) }
+    var spec by remember { mutableStateOf(existing?.toSpec() ?: RecurringSpec(LocalDate.now(), Frequency.MONTHLY)) }
+    val frequency = spec.frequency; val start = spec.start; val end = spec.end
+    val noDay = frequency == Frequency.CUSTOM_DAYS && spec.daysMask == 0
     var remind by remember { mutableStateOf(existing?.remind ?: true) }
     var note by remember { mutableStateOf(existing?.note.orEmpty()) }
     var submitted by remember { mutableStateOf(false) }
@@ -123,10 +179,10 @@ private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: (
 
     val parsed = Validators.amountOrNull(amount)
     val selected = summaries.firstOrNull { it.account.id == accountId } ?: summaries.firstOrNull()
-    val endBeforeStart = end != null && end!!.isBefore(start)
+    val endBeforeStart = end != null && end.isBefore(start)
     val tooOld = start.isBefore(LocalDate.now().minusYears(10))
     // Tell the user up front how many past entries a back-dated start date will create.
-    val pastCount = remember(start, frequency, end) { Recurrence.due(RecurringSpec(start, frequency, end, null), LocalDate.now()).size }
+    val pastCount = remember(spec) { Recurrence.due(spec.copy(lastGenerated = null), LocalDate.now()).size }
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
@@ -146,11 +202,17 @@ private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: (
                 DropdownField("Category", category, categories, { category = it }, isError = submitted && category.isBlank(), onAddNew = { showNewCat = true })
                 DropdownField("Account / card", selected?.account?.name.orEmpty(), summaries.map { it.account.name },
                     { n -> summaries.firstOrNull { it.account.name == n }?.let { accountId = it.account.id } })
-                DropdownField("Repeats", frequency.label, Frequency.entries.map { it.label }, { l -> frequency = Frequency.entries.first { it.label == l } })
-                DateField("First date", start, { it?.let { d -> start = d } })
+                RepeatPicker(spec, { new ->
+                    if (new.frequency.isDaily && !spec.frequency.isDaily) remind = false       // a reminder every day is noise
+                    spec = new
+                }, showError = submitted)
+                DateField("First date", start, { it?.let { d -> spec = spec.copy(start = d) } })
+                if (spec.marketDays && !noDay) Recurrence.next(spec.copy(lastGenerated = null))?.takeIf { it != start }?.let {
+                    Text("The first entry will be on ${it.pretty()}.", style = MaterialTheme.typography.bodySmall)
+                }
                 if (frequency == Frequency.MONTHLY && start.dayOfMonth > 28)
                     Text("On months without a ${start.dayOfMonth}th the entry is added on the last day of the month.", style = MaterialTheme.typography.bodySmall)
-                DateField("Ends on (optional)", end, { end = it }, allowClear = true, placeholder = "Never ends")
+                DateField("Ends on (optional)", end, { spec = spec.copy(end = it) }, allowClear = true, placeholder = "Never ends")
                 if (endBeforeStart) Text("The end date can't be before the first date.", color = MaterialTheme.colorScheme.error)
                 if (tooOld) Text("Choose a first date within the last 10 years.", color = MaterialTheme.colorScheme.error)
                 if (existing == null && pastCount > 0 && !tooOld)
@@ -166,8 +228,8 @@ private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: (
         confirmButton = {
             TextButton(onClick = {
                 submitted = true
-                if (title.isNotBlank() && parsed != null && category.isNotBlank() && !endBeforeStart && !tooOld) {
-                    onSave(RuleArgs(title, parsed, if (income) TxType.INCOME else TxType.EXPENSE, category, selected?.account?.id ?: DEFAULT_ACCOUNT_ID, note, frequency, start, end, remind && !income))
+                if (title.isNotBlank() && parsed != null && category.isNotBlank() && !endBeforeStart && !tooOld && !noDay) {
+                    onSave(RuleArgs(title, parsed, if (income) TxType.INCOME else TxType.EXPENSE, category, selected?.account?.id ?: DEFAULT_ACCOUNT_ID, note, spec, remind && !income))
                 }
             }) { Text("Save") }
         },

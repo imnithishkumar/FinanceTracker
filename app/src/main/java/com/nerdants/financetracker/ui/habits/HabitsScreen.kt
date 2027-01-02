@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -64,8 +67,9 @@ private sealed interface EditorTarget {
     data class Existing(val habit: Habit) : EditorTarget
 }
 
+/** [header] scrolls with the list, so it can never push the habits off the screen. */
 @Composable
-fun HabitsScreen(vm: HabitsViewModel) {
+fun HabitsScreen(vm: HabitsViewModel, header: @Composable () -> Unit = {}) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var editor by remember { mutableStateOf<EditorTarget?>(null) }
 
@@ -73,16 +77,21 @@ fun HabitsScreen(vm: HabitsViewModel) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshToday() }
 
     when (val s = state) {
-        HabitsUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        HabitsUiState.Loading -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            header()
+            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
         is HabitsUiState.Error -> Column(
-            Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            header()
+            Spacer(Modifier.height(24.dp))
             Text("Couldn't load your habits", style = MaterialTheme.typography.titleMedium)
             Text(s.message, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
             AppButton(onClick = vm::retry) { Text("Try again") }
         }
         is HabitsUiState.Content -> DashboardContent(
-            data = s.data, vm = vm,
+            data = s.data, vm = vm, header = header,
             onAdd = { editor = EditorTarget.New },
             onEdit = { editor = EditorTarget.Existing(it) }
         )
@@ -100,12 +109,13 @@ fun HabitsScreen(vm: HabitsViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DashboardContent(data: DashboardData, vm: HabitsViewModel, onAdd: () -> Unit, onEdit: (Habit) -> Unit) {
+private fun DashboardContent(data: DashboardData, vm: HabitsViewModel, header: @Composable () -> Unit, onAdd: () -> Unit, onEdit: (Habit) -> Unit) {
     val cs = MaterialTheme.colorScheme
     var pickDate by remember { mutableStateOf(false) }
     val isToday = data.focusDate == data.today
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { header() }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {

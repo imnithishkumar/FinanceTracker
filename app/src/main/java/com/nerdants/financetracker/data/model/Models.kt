@@ -5,6 +5,8 @@ package com.nerdants.financetracker.data.model
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.nerdants.financetracker.domain.finance.CalendarDate
+import com.nerdants.financetracker.domain.finance.CreditCard
+import com.nerdants.financetracker.domain.finance.MON_TO_FRI
 import com.nerdants.financetracker.domain.finance.TxRow
 import java.time.LocalDate
 
@@ -33,7 +35,8 @@ data class Account(
     @DocumentId val id: String = "",
     val name: String = "",
     val type: String = AccountType.CASH.name,
-    val openingBalance: Double = 0.0          // may be negative (overdraft / amount owed on a card)
+    val openingBalance: Double = 0.0,         // may be negative (overdraft / amount owed on a card)
+    val creditLimit: Double? = null           // credit cards only
 )
 
 val Account.accountType: AccountType
@@ -50,7 +53,12 @@ data class AccountSummary(
     val debtIn: Double = 0.0,      // money received through debts (borrowed, or repayments received)
     val debtOut: Double = 0.0      // money paid through debts (lent, or repayments made)
 ) {
-    val balance: Double get() = account.openingBalance + income + debtIn - spent - debtOut
+    val balance: Double get() = account.openingBalance + movement
+    /** What this account's entries changed since the opening balance. */
+    val movement: Double get() = income + debtIn - spent - debtOut
+    /** Credit cards: what is left of the limit, null while the limit is unknown. */
+    val available: Double? get() = CreditCard.available(account.creditLimit, balance)
+    val needsLimit: Boolean get() = account.accountType.isCredit && CreditCard.needsLimit(account.creditLimit, balance)
 }
 
 // ---------------------------------------------------------------- Transactions
@@ -225,7 +233,9 @@ data class RecurringRule(
     val endDate: String = "",                 // "" = never ends
     val lastGenerated: String = "",
     val active: Boolean = true,
-    val remind: Boolean = true                // notify before each expense occurrence
+    val remind: Boolean = true,               // notify before each expense occurrence
+    val daysMask: Int = MON_TO_FRI,           // CUSTOM_DAYS only: bit 0 = Monday ... bit 6 = Sunday
+    val marketDays: Boolean = false           // only on market working days (see RecurringSpec)
 )
 
 /** users/{uid}/goals/{id}. Progress is derived from transactions tagged with this goal's id. */

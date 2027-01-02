@@ -21,7 +21,8 @@ fun habitsViewModelFactory(c: AppContainer): ViewModelProvider.Factory = viewMod
             toggleCompletion = c.toggleCompletion,
             importLegacy = c.importLegacyHabits,
             legacyImported = c::legacyHabitsImported,
-            markLegacyImported = c::markLegacyHabitsImported
+            markLegacyImported = c::markLegacyHabitsImported,
+            moveToCloud = c::moveHabitsToCloud
         )
     }
 }

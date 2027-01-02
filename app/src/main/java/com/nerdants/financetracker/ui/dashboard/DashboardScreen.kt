@@ -4,7 +4,6 @@ package com.nerdants.financetracker.ui.dashboard
 import com.nerdants.financetracker.ui.design.*
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,9 +26,9 @@ import com.nerdants.financetracker.data.model.toCalendarDate
 import com.nerdants.financetracker.data.model.BudgetStatus
 import com.nerdants.financetracker.data.model.Transaction
 import com.nerdants.financetracker.data.model.effectiveAccountId
-import com.nerdants.financetracker.data.model.isDebtLinked
 import com.nerdants.financetracker.data.model.isInflow
 import com.nerdants.financetracker.ui.components.DropdownField
+import com.nerdants.financetracker.ui.components.TransactionRow
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.*
 import java.time.Instant
@@ -37,9 +36,10 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 private const val RECENT = 5
+private val DAY_FMT = DateTimeFormatter.ofPattern("d MMM")
 private const val OVERALL_LABEL = "Overall (all categories)"
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val filter by vm.filter.collectAsStateWithLifecycle()
@@ -54,7 +54,6 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     var showRangePicker by remember { mutableStateOf(false) }
     var showBudget by remember { mutableStateOf(false) }
     var showAll by rememberSaveable { mutableStateOf(false) }
-    var deleteTarget by remember { mutableStateOf<Transaction?>(null) }
 
     val exceeded = statuses.filter { it.exceeded }
     val totalSpent = breakdown.sumOf { it.amount }
@@ -66,7 +65,7 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         // ---- Date range filter ----
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RangePreset.entries.forEach { p ->
                         AppFilterChip(
                             selected = filter.preset == p,
@@ -83,7 +82,7 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         // ---- Range totals ----
         item {
             AppCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                FlowRow(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LabeledAmount("Income", rangeTotals.income, AppDesign.colors.income)
                     LabeledAmount("Expenses", rangeTotals.expense, AppDesign.colors.expense)
                     LabeledAmount("Net", rangeTotals.balance)
@@ -94,7 +93,7 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         // ---- Latest transactions ----
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Latest transactions", style = MaterialTheme.typography.titleMedium)
+                Text("Latest transactions", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (rangeTx.size > RECENT) TextButton(onClick = { showAll = !showAll }) {
                     Text(if (showAll) "Show less" else "Show all (${rangeTx.size})")
                 }
@@ -102,11 +101,10 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         }
         if (rangeTx.isEmpty()) item { Text("No entries in this period. Tap Add to record one.") }
         items(if (showAll) rangeTx else rangeTx.take(RECENT), key = { it.id }) { t ->
-            TxRow(
-                t,
-                accountName = accountNames[t.effectiveAccountId] ?: "Default account",
-                onEdit = { onEdit(t) },
-                onDelete = { deleteTarget = t }
+            TransactionRow(
+                t.category,
+                listOfNotNull(t.date.toCalendarDate().format(DAY_FMT), accountNames[t.effectiveAccountId] ?: "Default account", t.note.ifBlank { null }).joinToString(" · "),
+                t.amount, t.isInflow, onClick = { onEdit(t) }
             )
         }
 
@@ -201,16 +199,6 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
             onSave = { cat, limit -> vm.setBudget(cat, limit); showBudget = false }
         )
     }
-
-    deleteTarget?.let { t ->
-        AppAlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete transaction?") },
-            text = { Text("${t.category} · ${Money.format(t.amount)}") },
-            confirmButton = { TextButton(onClick = { vm.deleteTransaction(t.id); deleteTarget = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } }
-        )
-    }
 }
 
 @Composable
@@ -236,33 +224,6 @@ private fun BudgetRow(s: BudgetStatus, onDelete: () -> Unit) {
             trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
             drawStopIndicator = {},
             modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-@Composable
-private fun TxRow(t: Transaction, accountName: String, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val date = t.date.toCalendarDate()
-        .format(DateTimeFormatter.ofPattern("d MMM"))
-    AppCard(Modifier.fillMaxWidth()) {
-        ListItem(
-            modifier = Modifier.clickable(onClick = onEdit),
-            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            headlineContent = { Text(t.category) },
-            supportingContent = {
-                Text(listOfNotNull(date, accountName, t.note.ifBlank { null }).joinToString(" · "), maxLines = 1)
-            },
-            trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        (if (t.isInflow) "+" else "−") + Money.format(t.amount),
-                        color = if (t.isInflow) AppDesign.colors.income else AppDesign.colors.expense,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    // entries owned by a debt are removed from the Debts tab (keeps balances consistent)
-                    if (!t.isDebtLinked) IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Delete") }
-                }
-            }
         )
     }
 }

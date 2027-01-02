@@ -24,9 +24,12 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,6 +67,10 @@ private const val TAB_ADD = 1
 private const val TAB_ACCOUNTS = 2
 private const val TAB_DEBTS = 3
 private const val TAB_HABITS = 4
+private val TABS = listOf(
+    "Home" to Icons.Default.Home, "Add" to Icons.Default.Add, "Accounts" to Icons.Default.AccountBox,
+    "Debts" to Icons.Default.Person, "Habits" to Icons.Default.CheckCircle
+)
 
 @Composable
 fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
@@ -72,7 +79,6 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     val habitsVm: HabitsViewModel = viewModel(factory = habitsViewModelFactory(container))
     val contactsVm: ContactsViewModel = viewModel(factory = contactsViewModelFactory(container, vm.debtItems))
     val planner: PlannerViewModel = viewModel(factory = plannerViewModelFactory(vm))
-    val c = AppDesign.colors
     val cs = MaterialTheme.colorScheme
     val totals by vm.allTotals.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -87,7 +93,9 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     val deletedBudget by vm.deletedBudget.collectAsStateWithLifecycle()
 
     // Back goes to the Dashboard first and only then leaves the app. Screens with their own Back step (People) win over this.
-    BackHandler(enabled = tab != TAB_DASHBOARD) { tab = TAB_DASHBOARD }
+    fun open(next: Int) { vm.endEdit(); tab = next }       // an edit never stays open behind another tab
+    BackHandler(enabled = tab != TAB_DASHBOARD) { open(TAB_DASHBOARD) }
+    val tabStates = rememberSaveableStateHolder()          // keeps scroll position and search text per tab
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.clearMessage() } }
@@ -124,30 +132,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
             }
         },
         bottomBar = {
-            AppBox(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-            ) {
-                NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
-                    val itemColors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = c.onAccent,
-                        selectedTextColor = cs.onSurface,
-                        indicatorColor = c.accent,
-                        unselectedIconColor = cs.onSurfaceVariant,
-                        unselectedTextColor = cs.onSurfaceVariant
-                    )
-                    NavigationBarItem(selected = tab == TAB_DASHBOARD, onClick = { tab = TAB_DASHBOARD }, colors = itemColors,
-                        icon = { Icon(Icons.Default.Home, null) }, label = { Text("Dashboard") })
-                    NavigationBarItem(selected = tab == TAB_ADD, onClick = { tab = TAB_ADD }, colors = itemColors,
-                        icon = { Icon(Icons.Default.Add, null) }, label = { Text("Add") })
-                    NavigationBarItem(selected = tab == TAB_ACCOUNTS, onClick = { tab = TAB_ACCOUNTS }, colors = itemColors,
-                        icon = { Icon(Icons.Default.AccountBox, null) }, label = { Text("Accounts") })
-                    NavigationBarItem(selected = tab == TAB_DEBTS, onClick = { tab = TAB_DEBTS }, colors = itemColors,
-                        icon = { Icon(Icons.Default.Person, null) }, label = { Text("Debts") })
-                    NavigationBarItem(selected = tab == TAB_HABITS, onClick = { tab = TAB_HABITS }, colors = itemColors,
-                        icon = { Icon(Icons.Default.CheckCircle, null) }, label = { Text("Habits") })
-                }
-            }
+            MainBottomBar(tab, onSelect = ::open)
         },
         snackbarHost = {
             SnackbarHost(snackbar) { data ->
@@ -162,24 +147,21 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
         }
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-            when (tab) {
+            tabStates.SaveableStateProvider(tab) { when (tab) {
                 TAB_DASHBOARD -> LoadGate(load, vm::retryLoad) { DashboardHost(vm, onEdit = { t ->
                     if (t.isDebtLinked) {
                         // debt entries are managed on the Debts tab so balances and debt records stay in sync
                         vm.postMessage("This entry belongs to a debt. Manage it on the Debts tab.")
-                        tab = TAB_DEBTS
+                        open(TAB_DEBTS)
                     } else {
                         vm.startEdit(t); tab = TAB_ADD
                     }
                 }) }
-                TAB_ADD -> CaptureScreen(vm, goals)
+                TAB_ADD -> CaptureScreen(vm, goals, onEditDone = { open(TAB_DASHBOARD) })
                 TAB_ACCOUNTS -> LoadGate(load, vm::retryLoad) { MoneyHost(vm, planner) }
                 TAB_DEBTS -> LoadGate(load, vm::retryLoad) { DebtsHost(vm, contactsVm) }
-                else -> Column(Modifier.fillMaxSize()) {
-                    MoneyHabitsCard(vm, planner)
-                    Box(Modifier.weight(1f)) { HabitsScreen(habitsVm) }
-                }
-            }
+                else -> HabitsScreen(habitsVm, header = { MoneyHabitsCard(vm, planner) })
+            } }
         }
     }
 
@@ -202,6 +184,35 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     if (confirmSignOut) SignOutDialog(onDismiss = { confirmSignOut = false }, onConfirm = { confirmSignOut = false; onSignOut() })
 }
 
+/** Labels stay on one line: they grow only a little with the phone's text size, the icons carry the rest. */
+@Composable
+internal fun MainBottomBar(tab: Int, onSelect: (Int) -> Unit) {
+    val c = AppDesign.colors
+    val cs = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    AppBox(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+        NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
+            val itemColors = NavigationBarItemDefaults.colors(
+                selectedIconColor = c.onAccent,
+                selectedTextColor = cs.onSurface,
+                indicatorColor = c.accent,
+                unselectedIconColor = cs.onSurfaceVariant,
+                unselectedTextColor = cs.onSurfaceVariant
+            )
+            TABS.forEachIndexed { i, (label, icon) ->
+                NavigationBarItem(
+                    selected = tab == i, onClick = { onSelect(i) }, colors = itemColors, icon = { Icon(icon, null) },
+                    label = {
+                        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+                            Text(label, maxLines = 1, softWrap = false)
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
 @Composable
 internal fun MainMenu(expanded: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit, onExport: () -> Unit, onReport: () -> Unit, onSignOut: () -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
@@ -213,6 +224,7 @@ internal fun MainMenu(expanded: Boolean, onDismiss: () -> Unit, onSettings: () -
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsDialog(onDismiss: () -> Unit) {
     val controller = LocalThemeController.current
@@ -232,7 +244,7 @@ private fun SettingsDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Theme", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { m ->
                         AppFilterChip(selected = controller.mode == m, onClick = { controller.updateMode(m) }, label = { Text(m.label) })
                     }

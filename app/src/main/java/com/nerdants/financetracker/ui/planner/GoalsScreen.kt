@@ -57,7 +57,7 @@ fun GoalsScreen(vm: MainViewModel, planner: PlannerViewModel) {
                 GoalStatus.ACHIEVED, GoalStatus.ON_TRACK -> c.income
                 GoalStatus.BEHIND -> c.warning
                 GoalStatus.MISSED -> c.expense
-                GoalStatus.OPEN -> MaterialTheme.colorScheme.onSurfaceVariant
+                GoalStatus.OPEN, GoalStatus.STARTING -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
