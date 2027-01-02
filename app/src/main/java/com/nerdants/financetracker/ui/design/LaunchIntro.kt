@@ -48,7 +48,7 @@ import kotlin.math.sin
 
 private const val SHORTEST = 700f        // ms of colour before the app may appear
 private const val LONGEST = 3_500L       // ms after which it appears, whatever is still loading
-private const val REVEAL = 1_100f        // ms
+private const val REVEAL = 1_500f        // ms
 private val Settle = CubicBezierEasing(0.35f, 0f, 0.4f, 1f)
 
 /** Screens that load something call this when they have something to show. Ends the colours of [LaunchIntro]. */

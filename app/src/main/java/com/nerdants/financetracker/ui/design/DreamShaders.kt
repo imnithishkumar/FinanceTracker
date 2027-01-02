@@ -29,7 +29,7 @@ float noise(float2 p) {
     float2 i = floor(p); float2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + float2(1, 0)), f.x), mix(hash(i + float2(0, 1)), hash(i + float2(1, 1)), f.x), f.y);
 }
-float clearness(float2 xy) {
+float clearness(float2 xy, float reveal) {
     float m = max(size.x, size.y);
     float late = noise(xy / m * 7.0 + time * 0.4) * 0.35 + length((xy - size * 0.5) / m) * 0.55;
     return smoothstep(0.0, 1.0, (reveal * 1.4 - late) / 0.6);
@@ -43,15 +43,17 @@ layout(color) uniform half4 base;
 layout(color) uniform half4 deep;
 layout(color) uniform half4 bright;
 layout(color) uniform half4 accent;
+layout(color) uniform half4 violet;
 
 half4 main(float2 xy) {
-    float2 p = xy / max(size.x, size.y) * 2.4;
+    float2 p = xy / max(size.x, size.y) * 3.3;
     float2 q = float2(noise(p * 1.2 + time * 0.55), noise(p * 1.2 + 5.2 - time * 0.45));
     float a = noise(p * 1.1 + q * 2.6 + time * 0.30);
     float b = noise(p * 0.9 - q * 2.2 + 9.1 - time * 0.25);
     float3 c = mix(float3(deep.rgb), float3(base.rgb), smoothstep(0.15, 0.55, a));
     c = mix(c, float3(bright.rgb), smoothstep(0.45, 0.85, b));
     c = mix(c, float3(accent.rgb), 0.8 * smoothstep(0.50, 0.80, q.x));
+    c = mix(c, float3(violet.rgb), 0.7 * smoothstep(0.48, 0.80, q.y));
     c += 0.16 * smoothstep(0.55, 0.95, a * b * 2.0);
 
     // Grain: a fine grid of points that light up in drifting waves.
@@ -61,7 +63,7 @@ half4 main(float2 xy) {
     c += 0.5 * point * twinkle * twinkle * smoothstep(0.45, 0.75, noise(p * 2.2 - q + time * 0.9));
 
     c = clamp(mix(float3(base.rgb), c, bloom), 0.0, 1.0);
-    float left = 1.0 - clearness(xy);
+    float left = 1.0 - clearness(xy, min(1.0, reveal * 1.45));     // gone first, so the bent app can be seen
     return half4(half3(c * left), half(left));
 }
 """
@@ -70,7 +72,7 @@ private const val DISTORT = COMMON + """
 uniform shader content;
 
 half4 main(float2 xy) {
-    float k = 1.0 - clearness(xy);
+    float k = 1.0 - clearness(xy, reveal);
     if (k <= 0.001) return content.eval(xy);
     float m = max(size.x, size.y);
     float2 p = xy / m * 6.0;
@@ -103,6 +105,7 @@ internal class DreamShaders {
         colours.setColorUniform("base", base.toArgb())
         colours.setColorUniform("deep", 0xFF063F7C.toInt())
         colours.setColorUniform("bright", 0xFF2CC4DC.toInt())
+        colours.setColorUniform("violet", 0xFF8B7CF8.toInt())
         colours.setColorUniform("accent", accent.toArgb())
         return ShaderBrush(colours)
     }
