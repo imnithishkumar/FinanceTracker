@@ -56,6 +56,8 @@ float2 logo(float2 p) {
 }
 
 half4 main(float2 xy) {
+    float left = 1.0 - clearness(xy, min(1.0, reveal * 1.45));     // gone first, so the bent app can be seen
+    if (left <= 0.001) return half4(0.0);
     float m = max(size.x, size.y);
     float2 grain = float2(hash(xy), hash(xy + 71.7)) - 0.5;
     // Everything is seen through moving, grainy glass.
@@ -81,15 +83,15 @@ half4 main(float2 xy) {
 
     // The logo melts and forms again, each part in its own time, until it dissolves into the app.
     float2 at = (xy - size * 0.5) / unit + 54.0;
-    float2 w = float2(noise(at * 0.075 + time * 1.1), noise(at * 0.075 + 40.0 - time * 1.0)) - 0.5;
-    float melt = smoothstep(0.0, 0.5, time) * (0.25 + 0.75 * smoothstep(0.30, 0.75, noise(at * 0.03 + time * 0.9))) + reveal * 2.5;
-    float2 o = w * 18.0 * melt + grain * 5.0 * melt * melt;
-    float2 lr = logo(at + o * 0.88); float2 lg = logo(at + o); float2 lb = logo(at + o * 1.12);
     float seen = 1.0 - smoothstep(0.0, 0.45, reveal);
-    c = mix(c, float3(1.0), float3(lr.x, lg.x, lb.x) * 0.6 * seen);
-    c = mix(c, float3(1.0), float3(lr.y, lg.y, lb.y) * seen);
-
-    float left = 1.0 - clearness(xy, min(1.0, reveal * 1.45));     // gone first, so the bent app can be seen
+    if (seen > 0.0 && max(abs(at.x - 54.0), abs(at.y - 54.0)) < 44.0) {
+        float2 w = float2(noise(at * 0.075 + time * 1.1), noise(at * 0.075 + 40.0 - time * 1.0)) - 0.5;
+        float melt = smoothstep(0.0, 0.5, time) * (0.25 + 0.75 * smoothstep(0.30, 0.75, noise(at * 0.03 + time * 0.9))) + reveal * 2.5;
+        float2 o = w * 18.0 * melt + grain * 5.0 * melt * melt;
+        float2 lr = logo(at + o * 0.88); float2 lg = logo(at + o); float2 lb = logo(at + o * 1.12);
+        c = mix(c, float3(1.0), float3(lr.x, lg.x, lb.x) * 0.6 * seen);
+        c = mix(c, float3(1.0), float3(lr.y, lg.y, lb.y) * seen);
+    }
     return half4(half3(c * left), half(left));
 }
 """
