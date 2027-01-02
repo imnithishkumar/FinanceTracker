@@ -27,7 +27,7 @@ import java.time.LocalDate
  */
 class FirestoreHabitRepository(
     private val uid: () -> String,
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val db: FirebaseFirestore = appFirestore
 ) : CloudHabitRepository {
 
     private fun col() = db.collection("users").document(uid()).collection("habitList")
@@ -84,7 +84,7 @@ class FirestoreHabitRepository(
         return (if (cached?.exists() == true) cached else ref.get().await()).takeIf { it.exists() }
     }
 
-    private fun com.google.android.gms.tasks.Task<Void>.logged() { addOnFailureListener { Log.w("Habits", "Write failed", it) } }
+    private fun com.google.android.gms.tasks.Task<Void>.logged() = queued { Log.w("Habits", "Write failed", it) }
 
     private fun Habit.toMap(): Map<String, Any> = mapOf(
         "name" to name, "icon" to iconKey, "color" to colorArgb.toLong(), "frequency" to schedule.type.name,

@@ -7,6 +7,7 @@ import com.nerdants.financetracker.domain.model.ContactSource
 import com.nerdants.financetracker.domain.model.DeviceContact
 import com.nerdants.financetracker.domain.model.Habit
 import com.nerdants.financetracker.domain.model.Schedule
+import com.nerdants.financetracker.domain.repository.CloudContactRepository
 import com.nerdants.financetracker.domain.repository.CloudHabitRepository
 import com.nerdants.financetracker.domain.repository.ContactRepository
 import com.nerdants.financetracker.domain.repository.DebtLinkRepository
@@ -87,6 +88,22 @@ class FakeContactRepository : ContactRepository {
     override suspend fun deviceLinked() = store.value.filter { it.deviceLookupKey != null }
     override suspend fun setDeviceMissing(id: String, missing: Boolean, now: Long) {
         store.value = store.value.map { if (it.id == id) it.copy(deviceMissing = missing, updatedAt = now) else it }
+    }
+}
+
+/** Like the real one it drops what only a phone knows. */
+class FakeCloudContacts(private val store: FakeContactRepository = FakeContactRepository()) : CloudContactRepository {
+    val people get() = store.store
+    var offline = false
+    var duringUpload: suspend () -> Unit = {}
+    private fun Contact.stripped() = copy(deviceContactId = null, deviceLookupKey = null, source = ContactSource.MANUAL, deviceMissing = false)
+    override fun observeContacts() = store.observeContacts()
+    override fun save(contact: Contact) { people.value = people.value.filter { it.id != contact.id } + contact.stripped() }
+    override fun delete(id: String) { people.value = people.value.filter { it.id != id } }
+    override suspend fun upload(contacts: List<Contact>) {
+        if (offline) error("offline")
+        contacts.forEach(::save)
+        duringUpload().also { duringUpload = {} }
     }
 }
 

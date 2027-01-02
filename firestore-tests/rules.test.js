@@ -70,3 +70,14 @@ test('card bill: names the card, and only a card bill does', async () => {
   await assertFails(setDoc(ref, noCard));
   await assertFails(setDoc(ref, { ...bill, type: 'EXPENSE' }));
 });
+
+test('people: owner only, and nothing about the phone contact list', async () => {
+  const person = { name: 'Sabari', phone: '+919876543210', email: '', createdAt: 1, updatedAt: 2 };
+  const ref = doc(me, 'users/me/people/p1');
+  await assertSucceeds(setDoc(ref, person));
+  await assertSucceeds(getDoc(ref));
+  await assertFails(getDoc(doc(other, 'users/me/people/p1')));
+  await assertFails(setDoc(doc(other, 'users/me/people/p2'), person));
+  await assertFails(setDoc(ref, { ...person, name: '' }));
+  await assertFails(setDoc(ref, { ...person, deviceLookupKey: 'abc' }));
+});

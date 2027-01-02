@@ -2,6 +2,7 @@
 package com.nerdants.financetracker.ui.theme
 
 import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -9,10 +10,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.nerdants.financetracker.ui.design.AppColors
@@ -62,6 +65,11 @@ fun FinanceTheme(controller: ThemeController, content: @Composable () -> Unit) {
                 isAppearanceLightNavigationBars = !dark
             }
         }
+    }
+
+    // The window starts with the launch colour. From here on it is the palette's, for the moments the app does not cover it.
+    LaunchedEffect(view, colors.background) {
+        (view.context as? Activity)?.window?.setBackgroundDrawable(ColorDrawable(colors.background.toArgb()))
     }
 
     CompositionLocalProvider(

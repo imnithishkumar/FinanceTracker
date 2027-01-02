@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import java.time.LocalDate
 import java.util.Date
 
-class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) {
+class FinanceRepository(private val db: FirebaseFirestore = appFirestore) {
 
     private fun user(uid: String) = db.collection("users").document(uid)
     private fun col(uid: String, name: String): CollectionReference = user(uid).collection(name)
@@ -107,7 +107,7 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
     ) {
         col(uid, "transactions").document()
             .set(txMap(amount, type, category, date, note, accountId, goalId = goalId))
-            .addOnFailureListener(onError)
+            .queued(onError)
     }
 
     /** Full replace of the document (validated by the rules). Balances are derived, so they self-correct. */
@@ -119,7 +119,7 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         // recurringId is carried over so editing a generated entry keeps it recognisable as "automatic".
         col(uid, "transactions").document(id)
             .set(txMap(amount, type, category, date, note, accountId, recurringId = recurringId, goalId = goalId))
-            .addOnFailureListener(onError)
+            .queued(onError)
     }
 
     /** One document moves the money, so the bank and the card can never disagree. */
@@ -128,17 +128,17 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
     ) {
         col(uid, "transactions").let { if (id != null) it.document(id) else it.document() }
             .set(txMap(amount, TxType.TRANSFER, CARD_BILL, date, note, fromId) + ("toAccountId" to cardId))
-            .addOnFailureListener(onError)
+            .queued(onError)
     }
 
     fun deleteTransaction(uid: String, id: String, onError: (Throwable) -> Unit) {
-        col(uid, "transactions").document(id).delete().addOnFailureListener(onError)
+        col(uid, "transactions").document(id).delete().queued(onError)
     }
 
     // ================================================================ Categories & budgets
     fun addCategory(uid: String, name: String, onError: (Throwable) -> Unit) {
         col(uid, "categories").document(name.trim().lowercase())
-            .set(mapOf("name" to name.trim())).addOnFailureListener(onError)
+            .set(mapOf("name" to name.trim())).queued(onError)
     }
 
     /**
@@ -167,7 +167,7 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
                     if (rename) b.set(col(uid, "budgets").document(newId), mapOf("category" to to, "limit" to budget.limit))
                 }
             }
-            b.commit().addOnFailureListener(onError)
+            b.commit().queued(onError)
         }
     }
 
@@ -176,11 +176,11 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         val id = category?.trim()?.lowercase() ?: OVERALL_ID
         col(uid, "budgets").document(id)
             .set(mapOf("category" to (category?.trim() ?: ""), "limit" to limit))
-            .addOnFailureListener(onError)
+            .queued(onError)
     }
 
     fun deleteBudget(uid: String, id: String, onError: (Throwable) -> Unit) {
-        col(uid, "budgets").document(id).delete().addOnFailureListener(onError)
+        col(uid, "budgets").document(id).delete().queued(onError)
     }
 
     // ================================================================ Accounts
@@ -193,7 +193,7 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         val data = mutableMapOf<String, Any>("name" to name, "type" to type.name, "openingBalance" to openingBalance)
         if (type.isCredit && creditLimit != null) data["creditLimit"] = creditLimit
         ref.set(data)
-            .addOnFailureListener(onError)
+            .queued(onError)
     }
 
     /**
@@ -214,7 +214,7 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             val batch = db.batch()
             chunk.forEach { (ref, field) -> batch.update(ref, field, moveToId) }
             if (i == chunks.lastIndex) batch.delete(accRef)
-            batch.commit().addOnFailureListener(onError)
+            batch.commit().queued(onError)
         }
     }
 
@@ -249,14 +249,14 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         } else {
             b.delete(txRef)     // switching to Cash (or already Cash): remove any linked entry -> balance reversed
         }
-        b.commit().addOnFailureListener(onError)
+        b.commit().queued(onError)
     }
 
     fun setDebtContacts(uid: String, debtToContact: Map<String, String>, onError: (Throwable) -> Unit) {
         debtToContact.entries.chunked(450).forEach { chunk ->           // Firestore batches hold 500 writes
             val b = db.batch()
             chunk.forEach { (debtId, contactId) -> b.update(col(uid, "debts").document(debtId), "contactId", contactId) }
-            b.commit().addOnFailureListener(onError)
+            b.commit().queued(onError)
         }
     }
 
@@ -283,14 +283,14 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
                 txMap(amount, txType, "Debt", date, label.take(200), accountId, link = "pay:${ref.id}")
             )
         }
-        b.commit().addOnFailureListener(onError)
+        b.commit().queued(onError)
     }
 
     fun deleteDebtPayment(uid: String, paymentId: String, onError: (Throwable) -> Unit) {
         val b = db.batch()
         b.delete(col(uid, "debtPayments").document(paymentId))
         b.delete(col(uid, "transactions").document("pay_$paymentId"))
-        b.commit().addOnFailureListener(onError)
+        b.commit().queued(onError)
     }
 
     /** Deletes the debt, all its repayments and every linked transaction (balances revert). */
@@ -306,7 +306,7 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         refs.chunked(450).forEach { chunk ->
             val b = db.batch()
             chunk.forEach { b.delete(it) }
-            b.commit().addOnFailureListener(onError)
+            b.commit().queued(onError)
         }
     }
 
@@ -328,19 +328,19 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
                 "lastGenerated" to (spec.lastGenerated?.toString() ?: ""),
                 "active" to active, "remind" to remind
             )
-        ).addOnFailureListener(onError)
+        ).queued(onError)
     }
 
     fun setRecurringFlags(uid: String, id: String, active: Boolean?, remind: Boolean?, onError: (Throwable) -> Unit) {
         val m = mutableMapOf<String, Any>()
         active?.let { m["active"] = it }
         remind?.let { m["remind"] = it }
-        if (m.isNotEmpty()) col(uid, "recurring").document(id).update(m).addOnFailureListener(onError)
+        if (m.isNotEmpty()) col(uid, "recurring").document(id).update(m).queued(onError)
     }
 
     /** Entries already generated stay (they are real history). */
     fun deleteRecurring(uid: String, id: String, onError: (Throwable) -> Unit) {
-        col(uid, "recurring").document(id).delete().addOnFailureListener(onError)
+        col(uid, "recurring").document(id).delete().queued(onError)
     }
 
     /**
@@ -362,7 +362,7 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             )
         }
         b.update(col(uid, "recurring").document(rule.id), "lastGenerated", dates.max().toString())
-        return b.commit().also { it.addOnFailureListener(onError) }
+        return b.commit().also { it.queued(onError) }
     }
 
     /** One-shot read for background work: server first, local cache if offline. */
@@ -386,7 +386,7 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         val ref = col(uid, "goals").let { if (id != null) it.document(id) else it.document() }
         ref.set(
             mapOf("name" to name, "target" to target, "deadline" to (deadline?.toString() ?: ""), "createdOn" to createdOn.toString())
-        ).addOnFailureListener(onError)
+        ).queued(onError)
     }
 
     /** Deletes the goal and removes the tag from its entries (they stay as ordinary "Savings" expenses). */
@@ -394,16 +394,16 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
         taggedTxIds.chunked(450).forEach { chunk ->
             val b = db.batch()
             chunk.forEach { b.update(col(uid, "transactions").document(it), "goalId", FieldValue.delete()) }
-            b.commit().addOnFailureListener(onError)
+            b.commit().queued(onError)
         }
-        col(uid, "goals").document(goalId).delete().addOnFailureListener(onError)
+        col(uid, "goals").document(goalId).delete().queued(onError)
     }
 
     // ================================================================ No-spend marks
     fun setNoSpend(uid: String, date: LocalDate, on: Boolean, onError: (Throwable) -> Unit) {
         val ref = col(uid, "dayMarks").document(date.toString())
-        if (on) ref.set(mapOf("kind" to "NO_SPEND", "date" to date.toString())).addOnFailureListener(onError)
-        else ref.delete().addOnFailureListener(onError)
+        if (on) ref.set(mapOf("kind" to "NO_SPEND", "date" to date.toString())).queued(onError)
+        else ref.delete().queued(onError)
     }
 
     // ================================================================ CSV import
@@ -420,31 +420,31 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             chunk.forEach { e ->
                 b.set(col(uid, "transactions").document(e.id), txMap(e.amount, e.type, e.category, e.date, e.note.take(200), accountId))
             }
-            b.commit()
+            b.commit().also { onChangeQueued() }
         }
 
     // ================================================================ Habits (legacy Firestore habits, read by the one-time import)
     fun addHabit(uid: String, name: String, onError: (Throwable) -> Unit) {
         col(uid, "habits").document()
             .set(mapOf("name" to name.trim(), "createdAt" to Timestamp.now()))
-            .addOnFailureListener(onError)
+            .queued(onError)
     }
 
     /** Doc id = habitId_date, so ticking twice can never create duplicates. */
     fun setHabitDone(uid: String, habitId: String, date: LocalDate, done: Boolean, onError: (Throwable) -> Unit) {
         val ref = col(uid, "habitLogs").document("${habitId}_$date")
-        if (done) ref.set(mapOf("habitId" to habitId, "date" to date.toString())).addOnFailureListener(onError)
-        else ref.delete().addOnFailureListener(onError)
+        if (done) ref.set(mapOf("habitId" to habitId, "date" to date.toString())).queued(onError)
+        else ref.delete().queued(onError)
     }
 
     fun deleteHabit(uid: String, habitId: String, onError: (Throwable) -> Unit) {
-        col(uid, "habits").document(habitId).delete().addOnFailureListener(onError)
+        col(uid, "habits").document(habitId).delete().queued(onError)
         col(uid, "habitLogs").whereEqualTo("habitId", habitId).get()
             .addOnSuccessListener { snap ->
                 snap.documents.chunked(450).forEach { chunk ->
                     val b = db.batch()
                     chunk.forEach { b.delete(it.reference) }
-                    b.commit().addOnFailureListener(onError)
+                    b.commit().queued(onError)
                 }
             }
             .addOnFailureListener(onError)

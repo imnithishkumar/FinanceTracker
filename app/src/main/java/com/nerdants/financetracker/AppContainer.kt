@@ -7,11 +7,13 @@ import com.google.firebase.auth.FirebaseAuth
 import com.nerdants.financetracker.data.device.AndroidDeviceContactsSource
 import com.nerdants.financetracker.data.local.AppDatabase
 import com.nerdants.financetracker.data.repository.FinanceRepository
+import com.nerdants.financetracker.data.repository.FirestoreContactRepository
 import com.nerdants.financetracker.data.repository.FirestoreDebtLinkRepository
 import com.nerdants.financetracker.data.repository.FirestoreLegacyHabitSource
 import com.nerdants.financetracker.data.repository.FirestoreHabitRepository
 import com.nerdants.financetracker.data.repository.RoomContactRepository
 import com.nerdants.financetracker.data.repository.RoomHabitRepository
+import com.nerdants.financetracker.data.repository.SyncedContactRepository
 import com.nerdants.financetracker.data.repository.SyncedHabitRepository
 import com.nerdants.financetracker.domain.repository.ContactRepository
 import com.nerdants.financetracker.domain.repository.DebtLinkRepository
@@ -52,7 +54,17 @@ class AppContainer(private val app: Application) {
         )
     }
     val habitRepository: HabitRepository get() = syncedHabits
-    val contactRepository: ContactRepository by lazy { RoomContactRepository(database, uidOrEmpty) }
+    private val syncedContacts by lazy {
+        SyncedContactRepository(
+            local = RoomContactRepository(database, uidOrEmpty), cloud = FirestoreContactRepository(uidOrEmpty),
+            isMoved = { prefs().getBoolean(peopleKey(), false) }, markMoved = { prefs().edit().putBoolean(peopleKey(), true).apply() }
+        )
+    }
+    val contactRepository: ContactRepository get() = syncedContacts
+
+    /** Copies people from this phone to the user's account once. Safe to call whenever there is a connection. */
+    suspend fun movePeopleToCloud() { if (currentUid() != null) syncedContacts.moveToCloud() }
+    private fun peopleKey() = "people_in_cloud_${uidOrEmpty()}"
     val deviceContacts: DeviceContactsSource by lazy { AndroidDeviceContactsSource(app) }
     val debtLinks: DebtLinkRepository by lazy { FirestoreDebtLinkRepository(financeRepository, currentUid) }
     val legacyHabits: LegacyHabitSource by lazy { FirestoreLegacyHabitSource(financeRepository, currentUid) }

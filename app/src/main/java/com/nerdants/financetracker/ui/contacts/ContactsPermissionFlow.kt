@@ -75,7 +75,7 @@ fun ContactsPermissionFlow(active: Boolean, onFinished: (granted: Boolean) -> Un
             text = {
                 Text(
                     "Finance Tracker reads your contacts only so you can pick a person instead of typing their details. " +
-                        "Only the contact you choose is saved in this app, and nothing is uploaded or shared. " +
+                        "Only the people you choose are saved, to your own account, so you still have them on a new phone. The rest of your contacts stay on this phone. " +
                         "You can always type the details yourself."
                 )
             },

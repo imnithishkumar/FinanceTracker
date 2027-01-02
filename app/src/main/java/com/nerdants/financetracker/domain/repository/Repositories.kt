@@ -41,6 +41,16 @@ interface ContactRepository {
     suspend fun setDeviceMissing(id: String, missing: Boolean, now: Long)
 }
 
+/** People stored in the user's account. Knows nothing of the phone's own contact list. */
+interface CloudContactRepository {
+    fun observeContacts(): Flow<List<Contact>>
+    /** Not waited for: offline the change is kept on the phone and sent later. */
+    fun save(contact: Contact)
+    fun delete(id: String)
+    /** Adds or updates people and returns once the server has confirmed it. Fails or waits when offline. */
+    suspend fun upload(contacts: List<Contact>)
+}
+
 data class LegacyDebt(val debtId: String, val counterparty: String)
 
 /** The debts live in Firestore. This is the only thing the contact use cases need from there. */
