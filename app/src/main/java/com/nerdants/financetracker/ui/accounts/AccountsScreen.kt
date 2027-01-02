@@ -35,7 +35,7 @@ fun AccountsScreen(vm: MainViewModel) {
     var deleteTarget by remember { mutableStateOf<AccountSummary?>(null) }
 
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = screenPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

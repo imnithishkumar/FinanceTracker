@@ -52,7 +52,7 @@ fun RecurringScreen(vm: MainViewModel, planner: PlannerViewModel) {
     var delete by remember { mutableStateOf<RecurringRule?>(null) }
     val c = AppDesign.colors
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { AppButton(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) { Text("New recurring entry") } }
         item {
             Text(

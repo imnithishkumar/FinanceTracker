@@ -2,9 +2,7 @@
 package com.nerdants.financetracker.ui.planner
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,17 +18,10 @@ import java.time.format.DateTimeFormatter
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 fun LocalDate.pretty(): String = format(DATE_FMT)
 
-/** A scrolling row of single-choice chips used as the sub-navigation inside a tab. */
+/** The sections inside a tab: a strip of glass with a sliding drop, so it never looks like the filter chips below it. */
 @Composable
 fun <T> ChipRow(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items.forEach { item ->
-            AppFilterChip(selected = item == selected, onClick = { onSelect(item) }, label = { Text(label(item)) })
-        }
-    }
+    GlassSections(items.map(label), items.indexOf(selected), { onSelect(items[it]) }, modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
 /** Read-only date field that opens the Material date picker. [onChange] gets null when cleared (only if [allowClear]). */

@@ -1,45 +1,53 @@
 // app/src/main/java/com/nerdants/financetracker/ui/design/DesignComponents.kt   (NEW)
 package com.nerdants.financetracker.ui.design
 
+import android.os.Build
+import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 
 // =====================================================================================
-// Surfaces: one solid colour, thin edge, soft shadow (see Gloss.kt)
+// Surfaces: a sheet of glass on the lights behind the app (see Glass.kt)
 // =====================================================================================
 
-/** [tint] is mixed into the surface color. Tinted cards sit inside other cards, so they cast no shadow. */
+/** [tint] is mixed into the surface color. Tinted cards sit inside other cards. */
 @Composable
 fun AppBox(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = RoundedCornerShape(26.dp),
     tint: Color? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
-        modifier.solidSurface(shape, elevation = if (tint == null) 2.dp else 0.dp, tint = tint),
+        modifier.glass(shape, tint),
         content = content
     )
 }
@@ -62,7 +70,7 @@ fun AppCard(
 // Buttons, chips, fields
 // =====================================================================================
 
-/** Primary action: solid accent. */
+/** Primary action: a drop of glass in the accent colour. */
 @Composable
 fun AppButton(
     onClick: () -> Unit,
@@ -70,11 +78,13 @@ fun AppButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
+            .liquidPress(source)
             .defaultMinSize(minHeight = 48.dp)
-            .solidAccent(RoundedCornerShape(16.dp), alpha = if (enabled) 1f else 0.4f)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .tintedGlass(CircleShape, alpha = if (enabled) 1f else 0.4f)
+            .clickable(source, ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -98,21 +108,23 @@ fun AppOutlinedButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val c = AppDesign.colors
+    val source = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.liquidPress(source),
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = CircleShape,
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = c.inputFill,
             contentColor = MaterialTheme.colorScheme.primary
         ),
         border = BorderStroke(1.dp, c.outline),
+        interactionSource = source,
         content = content
     )
 }
 
-/** Single-choice chip. The selected one is a solid accent pill, so it is obvious in both themes. */
+/** Single-choice chip. The selected one is a drop of accent glass, so it is obvious in both themes. */
 @Composable
 fun AppFilterChip(
     selected: Boolean,
@@ -121,15 +133,17 @@ fun AppFilterChip(
     modifier: Modifier = Modifier
 ) {
     val c = AppDesign.colors
-    val shape = RoundedCornerShape(50)
+    val shape = CircleShape
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
             .minimumInteractiveComponentSize()
+            .liquidPress(source)
             .then(
-                if (selected) Modifier.solidAccent(shape)
+                if (selected) Modifier.tintedGlass(shape)
                 else Modifier.clip(shape).background(c.inputFill).border(1.dp, c.outline, shape)
             )
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, interactionSource = source, indication = ripple(), role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -170,7 +184,7 @@ fun AppTextField(
         visualTransformation = visualTransformation,
         singleLine = singleLine,
         minLines = minLines,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = c.inputFill,
             unfocusedContainerColor = c.inputFill,
@@ -186,12 +200,25 @@ fun AppTextField(
 }
 
 // =====================================================================================
-// Dialogs: solid panel on the standard dim scrim
+// Dialogs: thick glass, with the app blurred behind it where the phone can do that
 // =====================================================================================
 
 @Composable
 fun AppPanel(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier.solidSurface(RoundedCornerShape(28.dp), elevation = 12.dp), content = content)
+    Box(modifier.panelGlass(RoundedCornerShape(34.dp)), content = content)
+}
+
+/** Blurs the app behind the dialog (Android 12+, if the phone allows it) and dims it only a little, so it stays glassy. */
+@Composable
+private fun BlurBehindDialog() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        window.setDimAmount(0.32f)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { blurBehindRadius = 48 }
+        }
+    }
 }
 
 /**
@@ -208,6 +235,7 @@ fun AppAlertDialog(
     text: (@Composable () -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = dismissButton == null)) {
+        BlurBehindDialog()
         // Never taller than most of the screen: a long list scrolls and the buttons stay in view.
         val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.85f).dp
         AppPanel(modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(max = maxHeight)) {

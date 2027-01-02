@@ -60,7 +60,7 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val totalSpent = breakdown.sumOf { it.amount }
 
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = screenPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // ---- Date range filter ----
