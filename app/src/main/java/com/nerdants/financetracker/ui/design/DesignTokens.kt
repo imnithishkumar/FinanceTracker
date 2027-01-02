@@ -36,6 +36,8 @@ class AppColors(
     val inputFill = if (isDark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.50f)
     /** Thick glass for things that float over other content: dialogs, menus, messages. */
     val panel = (if (isDark) white(0.09f) else white(0.72f)).copy(alpha = 0.93f)
+    /** Menus cannot blur what is behind them, so hardly anything shines through. */
+    val menu = panel.copy(alpha = 0.985f)
     /** The tab bar: thinner than a panel, because what is behind it is blurred. */
     val bar = panel.copy(alpha = if (isDark) 0.62f else 0.66f)
     /** The sliding drop that marks the selected tab or section. */

@@ -67,7 +67,7 @@ fun MoneyHabitsCard(vm: MainViewModel, planner: PlannerViewModel) {
                         DayDot(if (d.noSpend) DayKind.NO_SPEND else if (d.logged) DayKind.LOGGED else DayKind.NOTHING, 16.dp)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Legend(DayKind.NO_SPEND, "No-spend"); Legend(DayKind.LOGGED, "Logged"); Legend(DayKind.NOTHING, "Nothing")
                 }
                 if (markedToday && !stats.noSpendToday)

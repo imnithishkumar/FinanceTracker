@@ -94,7 +94,7 @@ fun DropdownField(
             onDismissRequest = { expanded = false },
             modifier = Modifier.widthIn(min = fieldWidth),
             shape = RoundedCornerShape(22.dp),
-            containerColor = c.panel,
+            containerColor = c.menu,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             border = BorderStroke(1.dp, c.rimLow)

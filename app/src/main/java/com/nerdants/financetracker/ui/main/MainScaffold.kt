@@ -244,7 +244,7 @@ internal fun MainBottomBar(tab: Int, onSelect: (Int) -> Unit) {
 @Composable
 internal fun MainMenu(expanded: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit, onExport: () -> Unit, onReport: () -> Unit, onSignOut: () -> Unit) {
     DropdownMenu(
-        expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(22.dp), containerColor = AppDesign.colors.panel,
+        expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(22.dp), containerColor = AppDesign.colors.menu,
         tonalElevation = 0.dp, shadowElevation = 0.dp, border = BorderStroke(1.dp, AppDesign.colors.rimLow)
     ) {
         DropdownMenuItem(text = { Text("Settings") }, onClick = { onDismiss(); onSettings() })
