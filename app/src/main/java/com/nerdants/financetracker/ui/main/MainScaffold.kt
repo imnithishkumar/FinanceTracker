@@ -47,6 +47,7 @@ import com.nerdants.financetracker.data.model.isTransfer
 import com.nerdants.financetracker.ui.accounts.PayCardDialog
 import com.nerdants.financetracker.ui.capture.CaptureScreen
 import com.nerdants.financetracker.ui.design.*
+import com.nerdants.financetracker.util.LoadState
 import com.nerdants.financetracker.Features
 import com.nerdants.financetracker.FinanceApp
 import com.nerdants.financetracker.data.model.Goal
