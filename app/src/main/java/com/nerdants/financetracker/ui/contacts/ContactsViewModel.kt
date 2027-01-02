@@ -1,6 +1,7 @@
 // app/src/main/java/com/nerdants/financetracker/ui/contacts/ContactsViewModel.kt   (NEW)
 package com.nerdants.financetracker.ui.contacts
 
+import com.nerdants.financetracker.util.plural
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nerdants.financetracker.domain.contacts.phoneKey
@@ -114,7 +115,7 @@ class ContactsViewModel(
         val r = linkLegacy()
         _messages.tryEmit(
             if (r.debtsLinked == 0) "Nothing to organise"
-            else "Linked ${r.debtsLinked} debts to ${r.contactsCreated} new contact(s)"
+            else "Linked ${plural(r.debtsLinked, "debt")} to ${plural(r.contactsCreated, "new person", "new people")}"
         )
     }
 

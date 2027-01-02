@@ -44,7 +44,7 @@ fun MoneyHabitsCard(vm: MainViewModel, planner: PlannerViewModel) {
     val stats = remember(rows, marks, today) { MoneyHabits.stats(rows, marks, today) }
     val c = AppDesign.colors
     val markedToday = today in marks
-    val spentToday = remember(rows, today) { rows.any { it.isExpense && !it.automatic && it.date == today } }
+    val spentToday = remember(rows, today) { rows.any { it.isSpending && !it.automatic && it.date == today } }
 
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

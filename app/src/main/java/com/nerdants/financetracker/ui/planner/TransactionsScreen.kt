@@ -22,9 +22,11 @@ import com.nerdants.financetracker.domain.finance.TxRow
 import com.nerdants.financetracker.domain.finance.TxSearch
 import com.nerdants.financetracker.ui.components.DropdownField
 import com.nerdants.financetracker.ui.components.TransactionRow
+import com.nerdants.financetracker.ui.components.goalNote
 import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
+import com.nerdants.financetracker.util.plural
 import java.time.LocalDate
 
 private const val ALL = "All"
@@ -42,7 +44,7 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
 
     var text by rememberSaveable { mutableStateOf("") }
-    var type by rememberSaveable { mutableStateOf("ALL") }          // ALL / INCOME / EXPENSE / DEBT
+    var type by rememberSaveable { mutableStateOf("ALL") }          // ALL / INCOME / EXPENSE / GOAL / DEBT
     var category by rememberSaveable { mutableStateOf(ALL) }
     var accountId by rememberSaveable { mutableStateOf(ALL) }
     var preset by rememberSaveable { mutableStateOf(DatePreset.ALL_TIME) }
@@ -52,7 +54,7 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val today = LocalDate.now()
     val query = TxQuery(
         text = text,
-        types = when (type) { "INCOME" -> setOf("INCOME"); "EXPENSE" -> setOf("EXPENSE"); "DEBT" -> setOf("DEBT_IN", "DEBT_OUT"); else -> emptySet() },
+        types = when (type) { "INCOME" -> setOf("INCOME"); "EXPENSE" -> setOf("EXPENSE"); "GOAL" -> setOf("GOAL"); "DEBT" -> setOf("DEBT_IN", "DEBT_OUT"); else -> emptySet() },
         category = category.takeIf { it != ALL },
         accountId = accountId.takeIf { it != ALL },
         from = when (preset) {
@@ -84,7 +86,7 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ALL" to "All", "EXPENSE" to "Expenses", "INCOME" to "Income", "DEBT" to "Debts").forEach { (k, l) ->
+                listOf("ALL" to "All", "EXPENSE" to "Expenses", "INCOME" to "Income", "GOAL" to "Savings", "DEBT" to "Debts").forEach { (k, l) ->
                     AppFilterChip(selected = type == k, onClick = { type = k }, label = { Text(l) })
                 }
             }
@@ -115,7 +117,8 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         }
         item {
             Text(
-                "${totals.count} entr${if (totals.count == 1) "y" else "ies"} · In ${Money.format(totals.income)} · Out ${Money.format(totals.expense)}",
+                plural(totals.count, "entry", "entries") + " · In ${Money.format(totals.income)} · Out ${Money.format(totals.expense)}" +
+                    if (totals.saved != 0.0) " · Saved ${Money.format(totals.saved)}" else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -128,8 +131,8 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
             val t = byId[r.id]
             TransactionRow(
                 r.category,
-                listOfNotNull(r.date.pretty(), (accountNames[r.accountId] ?: "Default account") + if (r.isTransfer) " → " + (accountNames[r.toAccountId] ?: "card") else "", r.note.ifBlank { null }).joinToString(" · "),
-                r.amount, inflow = if (r.isTransfer) null else r.isIncome || r.type == "DEBT_IN", onClick = t?.let { { onEdit(it) } }
+                listOfNotNull(r.date.pretty(), (accountNames[r.accountId] ?: "Default account") + if (r.isTransfer) " → " + (accountNames[r.toAccountId] ?: "card") else "", goalNote(r.isGoalMove, r.isExpense), r.note.ifBlank { null }).joinToString(" · "),
+                r.amount, inflow = if (r.isTransfer || r.isGoalMove) null else r.isIncome || r.type == "DEBT_IN", onClick = t?.let { { onEdit(it) } }
             )
         }
     }

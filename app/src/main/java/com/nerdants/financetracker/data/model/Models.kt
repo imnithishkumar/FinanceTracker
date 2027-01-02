@@ -59,11 +59,12 @@ data class AccountSummary(
     val debtIn: Double = 0.0,      // money received through debts (borrowed, or repayments received)
     val debtOut: Double = 0.0,     // money paid through debts (lent, or repayments made)
     val billsPaid: Double = 0.0,   // card bills paid FROM this account
-    val paidOff: Double = 0.0      // bill payments received BY this card
+    val paidOff: Double = 0.0,     // bill payments received BY this card
+    val toGoals: Double = 0.0      // put into savings goals minus taken back out
 ) {
     val balance: Double get() = account.openingBalance + movement
     /** What this account's entries changed since the opening balance. */
-    val movement: Double get() = income + debtIn + paidOff - spent - debtOut - billsPaid
+    val movement: Double get() = income + debtIn + paidOff - spent - debtOut - billsPaid - toGoals
     /** Credit cards: what is left of the limit, null while the limit is unknown. */
     val available: Double? get() = CreditCard.available(account.creditLimit, balance)
     val needsLimit: Boolean get() = account.accountType.isCredit && CreditCard.needsLimit(account.creditLimit, balance)
@@ -79,14 +80,15 @@ fun summarize(accounts: List<Account>, tx: List<Transaction>, month: YearMonth):
         val list = byAccount[a.id].orEmpty(); val paid = payments[a.id].orEmpty()
         AccountSummary(
             account = a,
-            income = list.filter { it.isIncome }.sumOf { it.amount },
-            spent = list.filter { it.isExpense }.sumOf { it.amount },
-            spentThisMonth = list.filter { it.isExpense && YearMonth.from(it.date.toCalendarDate()) == month }.sumOf { it.amount },
+            income = list.filter { it.isEarning }.sumOf { it.amount },
+            spent = list.filter { it.isSpending }.sumOf { it.amount },
+            spentThisMonth = list.filter { it.isSpending && YearMonth.from(it.date.toCalendarDate()) == month }.sumOf { it.amount },
             txCount = list.size + paid.size,
             debtIn = list.filter { it.isDebtIn }.sumOf { it.amount },
             debtOut = list.filter { it.isDebtOut }.sumOf { it.amount },
             billsPaid = list.filter { it.isTransfer }.sumOf { it.amount },
-            paidOff = paid.sumOf { it.amount }
+            paidOff = paid.sumOf { it.amount },
+            toGoals = list.savedInGoals()
         )
     }
 }
@@ -116,6 +118,12 @@ data class Transaction(
 
 val Transaction.isExpense: Boolean get() = type == TxType.EXPENSE.name
 val Transaction.isIncome: Boolean get() = type == TxType.INCOME.name
+/** Put into a savings goal (EXPENSE) or taken back out (INCOME): still your money, so neither spending nor earnings. */
+val Transaction.isGoalMove: Boolean get() = goalId.isNotBlank() && (isExpense || isIncome)
+val Transaction.isSpending: Boolean get() = isExpense && !isGoalMove
+val Transaction.isEarning: Boolean get() = isIncome && !isGoalMove
+/** Put into goals minus taken back out. */
+fun List<Transaction>.savedInGoals(): Double = filter { it.isGoalMove }.sumOf { if (it.isExpense) it.amount else -it.amount }
 val Transaction.isDebtIn: Boolean get() = type == TxType.DEBT_IN.name
 val Transaction.isDebtOut: Boolean get() = type == TxType.DEBT_OUT.name
 val Transaction.isTransfer: Boolean get() = type == TxType.TRANSFER.name
@@ -152,16 +160,17 @@ data class BudgetStatus(val id: String, val label: String, val limit: Double, va
 
 data class CategorySpend(val category: String, val amount: Double)
 
-/** Income and spending of a period. */
+/** Income and spending of a period. [saved] went into savings goals and is in neither of them. */
 data class Totals(
-    val income: Double = 0.0, val expense: Double = 0.0
+    val income: Double = 0.0, val expense: Double = 0.0, val saved: Double = 0.0
 ) {
     val balance: Double get() = income - expense
 
     companion object {
         fun of(list: List<Transaction>) = Totals(
-            income = list.filter { it.isIncome }.sumOf { it.amount },
-            expense = list.filter { it.isExpense }.sumOf { it.amount }
+            income = list.filter { it.isEarning }.sumOf { it.amount },
+            expense = list.filter { it.isSpending }.sumOf { it.amount },
+            saved = list.savedInGoals()
         )
     }
 }

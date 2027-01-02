@@ -50,7 +50,7 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
                     AppTextField(
                         value = email, onValueChange = { email = it }, singleLine = true,
                         label = { Text("Email") }, isError = err != null,
-                        supportingText = { err?.let { Text(it) } },
+                        supportingText = err?.let { { Text(it) } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -79,21 +79,21 @@ fun ForgotPasswordScreen(onDone: () -> Unit, vm: ForgotPasswordViewModel = viewM
                     AppTextField(
                         value = otp, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) otp = it },
                         singleLine = true, label = { Text("6-digit code") }, isError = otpErr != null,
-                        supportingText = { otpErr?.let { Text(it) } },
+                        supportingText = otpErr?.let { { Text(it) } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth()
                     )
                     AppTextField(
                         value = pw, onValueChange = { pw = it }, singleLine = true,
                         label = { Text("New password") }, isError = pwErr != null,
-                        supportingText = { pwErr?.let { Text(it) } },
+                        supportingText = pwErr?.let { { Text(it) } },
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     AppTextField(
                         value = confirm, onValueChange = { confirm = it }, singleLine = true,
                         label = { Text("Confirm new password") }, isError = cErr != null,
-                        supportingText = { cErr?.let { Text(it) } },
+                        supportingText = cErr?.let { { Text(it) } },
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )

@@ -4,7 +4,10 @@ package com.nerdants.financetracker.ui.capture
 
 import com.nerdants.financetracker.ui.design.*
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -27,12 +31,13 @@ import com.nerdants.financetracker.ui.components.DropdownField
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
 import com.nerdants.financetracker.util.Validators
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList(), onEditDone: () -> Unit = {}) {
     val categories by vm.categories.collectAsStateWithLifecycle()
@@ -73,16 +78,21 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList(), onEditDone
     // A new entry starts with the amount: open the number pad straight away.
     val amountFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val typing = WindowInsets.isImeVisible
+    val focus = LocalFocusManager.current
+    val scroll = rememberScrollState()
+    val categoryView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { if (vm.editing.value == null) { amountFocus.requestFocus(); keyboard?.show() } }
 
     Column(Modifier.fillMaxSize().padding(bottom = LocalBarSpace.current).imePadding()) {
     Column(
-        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.weight(1f).verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(if (editing != null) "Edit transaction" else "New transaction", style = MaterialTheme.typography.titleLarge)
+        if (!typing) Text(if (editing != null) "Edit transaction" else "New transaction", style = MaterialTheme.typography.titleLarge)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AppFilterChip(selected = !isIncome, onClick = { change(form.copy(isIncome = false)) }, label = { Text("Expense") })
             AppFilterChip(selected = isIncome, onClick = { change(form.copy(isIncome = true)) }, label = { Text("Income") })
         }
@@ -91,15 +101,15 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList(), onEditDone
             value = amount,
             onValueChange = { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) change(form.copy(amount = v)) },
             label = { Text("Amount") }, singleLine = true, isError = amountErr != null,
-            supportingText = { amountErr?.let { Text(it) } },
+            supportingText = amountErr?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth().focusRequester(amountFocus)
         )
 
-        CategoryPicker(
+        Box(Modifier.bringIntoViewRequester(categoryView)) { CategoryPicker(
             quick = quick, all = categories, selected = category,
             onSelect = { change(form.copy(category = it)) }, onAddNew = { showNewCat = true }, isError = catErr, onManage = { manageCats = true }
-        )
+        ) }
 
         // ---- Account / card ----
         DropdownField(
@@ -112,6 +122,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList(), onEditDone
             val credit = selected.account.accountType.isCredit
             val left = selected.available
             val label = when {
+                credit && left != null && left < -0.005 -> "Over limit by ${Money.format(-left)} · You owe ${Money.format(-selected.balance)}"
                 credit && left != null -> "Available: ${Money.format(left)} · You owe ${Money.format((-selected.balance).coerceAtLeast(0.0))}"
                 credit && selected.balance < 0 -> "Owed: ${Money.format(-selected.balance)}"
                 else -> "Balance: ${Money.format(selected.balance)}"
@@ -152,6 +163,9 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList(), onEditDone
         AppButton(
             onClick = {
                 if (!submitted) change(form.copy(submitted = true))
+                // Show the first thing that is missing.
+                if (parsed == null) { amountFocus.requestFocus(); scope.launch { scroll.animateScrollTo(0) } }
+                else if (category.isBlank()) { focus.clearFocus(); scope.launch { categoryView.bringIntoView() } }
                 if (parsed != null && category.isNotBlank()) {
                     val acc = selected?.account?.id ?: DEFAULT_ACCOUNT_ID
                     val type = if (isIncome) TxType.INCOME else TxType.EXPENSE

@@ -25,9 +25,11 @@ import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
 import com.nerdants.financetracker.util.Validators
+import com.nerdants.financetracker.util.plural
 import com.nerdants.financetracker.util.toInputString
 import java.time.LocalDate
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GoalsScreen(vm: MainViewModel, planner: PlannerViewModel) {
     val goals by planner.goals.collectAsStateWithLifecycle()
@@ -61,15 +63,14 @@ fun GoalsScreen(vm: MainViewModel, planner: PlannerViewModel) {
             }
             AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text(p.status.label, color = statusColor, fontWeight = FontWeight.SemiBold)
+                    SideOrBelow(Modifier.fillMaxWidth(), side = { Text(p.status.label, color = statusColor, fontWeight = FontWeight.SemiBold) }) {
+                        Text(g.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     SolidProgress(p.fraction, if (p.status == GoalStatus.MISSED) c.expense else c.income)
                     Text("${Money.format(p.saved)} of ${Money.format(p.target)}  (${(p.fraction * 100).toInt()}%)")
                     GoalDetails(p)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AppButton(onClick = { contribute = g }) { Text("Add money") }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AppOutlinedButton(onClick = { contribute = g }) { Text("Add money") }
                         TextButton(onClick = { editor = g }) { Text("Edit") }
                         TextButton(onClick = { delete = g }) { Text("Delete") }
                     }
@@ -92,7 +93,7 @@ fun GoalsScreen(vm: MainViewModel, planner: PlannerViewModel) {
         AppAlertDialog(
             onDismissRequest = { delete = null },
             title = { Text("Delete goal?") },
-            text = { Text("\"${g.name}\" will be removed. Money you already put in stays in your history as ordinary savings entries.") },
+            text = { Text("\"${g.name}\" will be removed. Money you already put in stays in your history. Without the goal it counts as spending.") },
             confirmButton = {
                 TextButton(onClick = {
                     planner.deleteGoal(g, vm.transactions.value.filter { it.goalId == g.id }.map { it.id }); delete = null
@@ -111,7 +112,7 @@ private fun GoalDetails(p: GoalProgress) {
         GoalStatus.OPEN -> Text("${Money.format(p.remaining)} to go · no deadline", color = muted)
         GoalStatus.MISSED -> Text("${Money.format(p.remaining)} still to go. The deadline has passed; edit the goal to set a new one.", color = muted)
         else -> {
-            Text("${Money.format(p.remaining)} to go · ${p.daysLeft} day${if (p.daysLeft == 1L) "" else "s"} left", color = muted)
+            Text("${Money.format(p.remaining)} to go · ${plural(p.daysLeft ?: 0, "day")} left", color = muted)
             p.perMonthNeeded?.let { Text("Needs about ${Money.format(it)} a month (${Money.format(p.perWeekNeeded ?: 0.0)} a week)", color = muted) }
             if (p.status == GoalStatus.BEHIND && p.expectedByNow != null)
                 Text("By now the plan expects ${Money.format(p.expectedByNow)}", color = muted)
@@ -132,10 +133,10 @@ private fun GoalDialog(existing: Goal?, onDismiss: () -> Unit, onSave: (String, 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppTextField(name, { name = it.take(40) }, singleLine = true, label = { Text("Goal name") },
-                    isError = submitted && name.isBlank(), supportingText = { if (submitted && name.isBlank()) Text("Required") })
+                    isError = submitted && name.isBlank(), supportingText = if (submitted && name.isBlank()) { { Text("Required") } } else null)
                 AppTextField(target, { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) target = v },
                     singleLine = true, label = { Text("Target amount") }, isError = submitted && amount == null,
-                    supportingText = { if (submitted && amount == null) Text("Enter an amount greater than 0") },
+                    supportingText = if (submitted && amount == null) { { Text("Enter an amount greater than 0") } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 DateField("Deadline (optional)", deadline, { deadline = it }, allowClear = true, placeholder = "No deadline")
             }
@@ -150,6 +151,7 @@ private fun GoalDialog(existing: Goal?, onDismiss: () -> Unit, onSave: (String, 
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ContributeDialog(goal: Goal, vm: MainViewModel, onDismiss: () -> Unit, onSave: (Double, Boolean, String, LocalDate) -> Unit) {
     val summaries by vm.accountSummaries.collectAsStateWithLifecycle()
@@ -165,20 +167,20 @@ private fun ContributeDialog(goal: Goal, vm: MainViewModel, onDismiss: () -> Uni
         title = { Text(goal.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppFilterChip(!withdraw, { withdraw = false }, { Text("Add money") })
                     AppFilterChip(withdraw, { withdraw = true }, { Text("Take money back") })
                 }
                 AppTextField(amount, { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) amount = v },
                     singleLine = true, label = { Text("Amount") }, isError = submitted && parsed == null,
-                    supportingText = { if (submitted && parsed == null) Text("Enter an amount greater than 0") },
+                    supportingText = if (submitted && parsed == null) { { Text("Enter an amount greater than 0") } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 DropdownField(if (withdraw) "Put it into" else "Take it from", selected?.account?.name.orEmpty(),
                     summaries.map { it.account.name }, { n -> summaries.firstOrNull { it.account.name == n }?.let { accountId = it.account.id } })
                 DateField("Date", date, { it?.let { d -> date = d } })
                 Text(
-                    if (withdraw) "Recorded as income tagged to this goal, so your account balance goes up."
-                    else "Recorded as a \"Savings\" expense tagged to this goal, so it leaves your account balance.",
+                    if (withdraw) "Your account balance goes up. This does not count as income."
+                    else "This leaves your account balance and counts as saved, not as spending.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

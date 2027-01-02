@@ -3,6 +3,7 @@
 // money habits on the Habits tab, and App lock + reminder settings.
 package com.nerdants.financetracker.ui.main
 
+import androidx.compose.animation.AnimatedVisibility
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -11,10 +12,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -88,6 +87,7 @@ private val TABS = listOf(
     "Debts" to Icons.Default.Person, "Habits" to Icons.Default.CheckCircle
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     val ctx = LocalContext.current
@@ -151,7 +151,9 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     CompositionLocalProvider(LocalGlassBackdrop provides backdrop) { Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            Column {
+            // While an entry is typed the balance makes room, so the category stays in view on a small phone.
+            val typing = tab == TAB_ADD && WindowInsets.isImeVisible
+            Column(if (typing) Modifier.statusBarsPadding() else Modifier) { AnimatedVisibility(!typing) { Column {
                 MainHeader(balance = if (tab == TAB_HABITS) null else totalBalance, load = load) {
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
@@ -163,7 +165,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
                     }
                 }
                 SyncLine(syncNote)
-            }
+            } } }
         },
         bottomBar = {
             MainBottomBar(tab, onSelect = ::open)
@@ -294,6 +296,7 @@ private fun SettingsDialog(onDismiss: () -> Unit) {
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Settings") },
+        fullHeight = true,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Theme", style = MaterialTheme.typography.labelLarge)
@@ -325,7 +328,7 @@ private fun SettingsDialog(onDismiss: () -> Unit) {
                 }
                 if (lockOn) {
                     Text("Lock", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppLockPolicy.GRACE_OPTIONS.forEach { sec ->
                             AppFilterChip(selected = grace == sec, onClick = { lock.setGrace(sec) },
                                 label = { Text(when (sec) { 0 -> "Right away"; 30 -> "30 seconds"; else -> "5 minutes" }) })
@@ -344,7 +347,7 @@ private fun SettingsDialog(onDismiss: () -> Unit) {
                 }
                 if (remindOn) {
                     Text("Remind me", style = MaterialTheme.typography.labelMedium)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Reminders.LEAD_OPTIONS.forEach { d ->
                             AppFilterChip(selected = lead == d, onClick = { lead = d; reminders.leadDays = d },
                                 label = { Text(when (d) { 0 -> "On the day"; 1 -> "1 day before"; 7 -> "1 week before"; else -> "$d days before" }) })

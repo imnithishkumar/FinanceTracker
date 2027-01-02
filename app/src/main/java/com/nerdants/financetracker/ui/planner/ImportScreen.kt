@@ -1,6 +1,7 @@
 // app/src/main/java/com/nerdants/financetracker/ui/planner/ImportScreen.kt   (NEW)
 package com.nerdants.financetracker.ui.planner
 
+import com.nerdants.financetracker.util.plural
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -137,7 +138,7 @@ fun ImportScreen(vm: MainViewModel, importVm: ImportViewModel, onFinished: () ->
                         Text("Preview", style = MaterialTheme.typography.titleMedium)
                         Text("$newCount new · $dupCount already imported" + (if (possible > 0) " · $possible may duplicate something you typed" else ""))
                         if (s.rowErrors.isNotEmpty()) {
-                            TextButton(onClick = { showErrors = !showErrors }) { Text("${s.rowErrors.size} row(s) skipped (tap to ${if (showErrors) "hide" else "see why"})") }
+                            TextButton(onClick = { showErrors = !showErrors }) { Text("${plural(s.rowErrors.size, "row")} skipped (tap to ${if (showErrors) "hide" else "see why"})") }
                             if (showErrors) s.rowErrors.take(20).forEach { Text("Line ${it.line}: ${it.reason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

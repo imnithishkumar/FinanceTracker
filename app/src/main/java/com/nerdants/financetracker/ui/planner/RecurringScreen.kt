@@ -67,10 +67,9 @@ fun RecurringScreen(vm: MainViewModel, planner: PlannerViewModel) {
             val next = r.toSpec()?.let { Recurrence.next(it) }
             AppCard(Modifier.fillMaxWidth(), tint = if (r.active) null else MaterialTheme.colorScheme.outline) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    SideOrBelow(Modifier.fillMaxWidth(), side = {
                         Text((if (income) "+" else "−") + Money.format(r.amount), color = if (income) c.income else c.expense, fontWeight = FontWeight.Bold)
-                    }
+                    }) { Text(r.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                     Text(
                         listOfNotNull(repeatLabel(r), if (r.marketDays) "market days" else null, r.category, accountNames[r.accountId.ifBlank { DEFAULT_ACCOUNT_ID }] ?: "Default account").joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -160,6 +159,7 @@ internal fun RepeatPicker(spec: RecurringSpec, onChange: (RecurringSpec) -> Unit
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: () -> Unit, onSave: (RuleArgs) -> Unit) {
     val categories by vm.categories.collectAsStateWithLifecycle()
@@ -187,17 +187,18 @@ private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: (
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "New recurring entry" else "Edit recurring entry") },
+        fullHeight = true,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppFilterChip(!income, { income = false }, { Text("Expense") })
                     AppFilterChip(income, { income = true }, { Text("Income") })
                 }
                 AppTextField(title, { title = it.take(40) }, singleLine = true, label = { Text("Name (e.g. Rent, Netflix, SIP)") },
-                    isError = submitted && title.isBlank(), supportingText = { if (submitted && title.isBlank()) Text("Required") })
+                    isError = submitted && title.isBlank(), supportingText = if (submitted && title.isBlank()) { { Text("Required") } } else null)
                 AppTextField(amount, { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) amount = v },
                     singleLine = true, label = { Text("Amount") }, isError = submitted && parsed == null,
-                    supportingText = { if (submitted && parsed == null) Text("Enter an amount greater than 0") },
+                    supportingText = if (submitted && parsed == null) { { Text("Enter an amount greater than 0") } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 DropdownField("Category", category, categories, { category = it }, isError = submitted && category.isBlank(), onAddNew = { showNewCat = true })
                 DropdownField("Account / card", selected?.account?.name.orEmpty(), summaries.map { it.account.name },

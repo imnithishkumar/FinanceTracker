@@ -22,4 +22,8 @@ data class TxRow(
     val isIncome: Boolean get() = type == "INCOME"
     val isExpense: Boolean get() = type == "EXPENSE"
     val isTransfer: Boolean get() = type == "TRANSFER"
+    /** Put into a savings goal (EXPENSE) or taken back out (INCOME): still your money, so neither spending nor earnings. */
+    val isGoalMove: Boolean get() = goalId.isNotBlank() && (isExpense || isIncome)
+    val isSpending: Boolean get() = isExpense && !isGoalMove
+    val isEarning: Boolean get() = isIncome && !isGoalMove
 }

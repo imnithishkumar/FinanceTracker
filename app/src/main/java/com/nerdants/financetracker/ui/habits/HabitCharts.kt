@@ -67,7 +67,7 @@ fun WeekChart(cells: List<DayCell>, selected: LocalDate, onSelect: (LocalDate) -
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val description = cells.joinToString(". ") { "${weekdayShort(it.date)} ${it.done} of ${it.due}" }
     Row(
-        modifier.fillMaxWidth().semantics { contentDescription = "Habits done this week. $description" },
+        modifier.fillMaxWidth().semantics { contentDescription = "Habits done in the last 7 days. $description" },
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         cells.forEach { cell ->

@@ -104,7 +104,7 @@ class ReviewFixesUiTest {
     @Test fun theCardShowsOwedAndAvailable() {
         show { AccountCard(card(-36350.39, 50000.0), {}, {}) }
         rule.onNodeWithText("₹36,350.39").assertIsDisplayed()
-        rule.onNodeWithText("₹13,649.61 available of ₹50,000.00").assertIsDisplayed()
+        rule.onNodeWithText("₹13,649.61 available of ₹50,000").assertIsDisplayed()
     }
 
     private val sbi = AccountSummary(Account("sbi", "SBI", AccountType.BANK.name, 40000.0), 0.0, 0.0, 0.0, 0)
@@ -113,7 +113,7 @@ class ReviewFixesUiTest {
         var paid: Pair<Double, String>? = null
         show { PayCardDialog(card(-36350.39, 50000.0), listOf(card(-36350.39, 50000.0), sbi), "sbi", null, {}, { a, from, _, _ -> paid = a to from }) }
         rule.onNodeWithText("SBI after this: ₹3,649.61").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Still owed on the card: ₹0.00").assertExists()
+        rule.onNodeWithText("Still owed on the card: ₹0").assertExists()
         rule.onNodeWithText("Save").performClick()
         assertEquals(36350.39 to "sbi", paid)
     }
@@ -131,7 +131,7 @@ class ReviewFixesUiTest {
         var deleted = 0
         show { PayCardDialog(card(-26350.39, 50000.0), listOf(after), "sbi", t, {}, { _, _, _, _ -> }, { deleted++ }) }
         rule.onNodeWithText("You owe ₹36,350.39 on ICICI.").assertIsDisplayed()
-        rule.onNodeWithText("SBI after this: ₹30,000.00").assertExists()
+        rule.onNodeWithText("SBI after this: ₹30,000").assertExists()
         rule.onNodeWithText("Delete this payment").performScrollTo().performClick()
         assertEquals(1, deleted)
     }
