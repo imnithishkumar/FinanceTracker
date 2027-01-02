@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nerdants.financetracker.ui.design.AppButton
+import com.nerdants.financetracker.ui.design.AppLogo
 import com.nerdants.financetracker.ui.design.appLights
 
 /** The lock state must be shared by the gate (MainActivity) and the settings screen: both use the ACTIVITY as owner. */
@@ -83,6 +84,8 @@ fun AppLockGate(content: @Composable () -> Unit) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                AppLogo()
+                Spacer(Modifier.height(20.dp))
                 Text("Finance Tracker is locked", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
                 if (available) {

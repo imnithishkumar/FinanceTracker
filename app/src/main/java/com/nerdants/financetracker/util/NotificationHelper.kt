@@ -2,6 +2,7 @@
 // Adds the "Bill and due-date reminders" channel and notifyOnce().
 package com.nerdants.financetracker.util
 
+import com.nerdants.financetracker.R
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -55,7 +56,8 @@ object NotificationHelper {
         prefs.edit().putBoolean(key, true).apply()
 
         val n = NotificationCompat.Builder(ctx, BUDGET_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF0678BF.toInt())
             .setContentTitle("Budget exceeded: ${s.label}")
             .setContentText("Spent ${Money.format(s.spent)} of ${Money.format(s.limit)} this month")
             .setContentIntent(openApp(ctx))
@@ -76,7 +78,8 @@ object NotificationHelper {
         prefs.edit().putBoolean(key, true).apply()
 
         val n = NotificationCompat.Builder(ctx, DEBT_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF0678BF.toInt())
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(openApp(ctx))
@@ -101,7 +104,8 @@ object NotificationHelper {
         edit.putLong(key, today).apply()
 
         val n = NotificationCompat.Builder(ctx, REMINDER_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF0678BF.toInt())
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(openApp(ctx))

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The FT monogram for the status bar: Android uses only its opacity, so the F is a little stronger than in the app icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.38" android:scaleY="0.38" android:translateX="-9.09" android:translateY="-8.71">
+        <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.7" android:strokeWidth="9.5" android:strokeLineCap="round"
+            android:strokeLineJoin="round" android:pathData="M35,76V44H50M35,59H46" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="9.5" android:strokeLineCap="round"
+            android:strokeLineJoin="round" android:pathData="M50,33H76M63,33V76" />
+    </group>
+</vector>

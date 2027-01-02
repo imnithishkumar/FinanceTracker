@@ -1,6 +1,7 @@
 // app/src/main/java/com/nerdants/financetracker/work/HabitReminders.kt   (NEW)
 package com.nerdants.financetracker.work
 
+import com.nerdants.financetracker.R
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -101,7 +102,8 @@ object HabitNotifications {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF0678BF.toInt())
             .setContentTitle(habit.name)
             .setContentText("Time for your habit")
             .setContentIntent(open)
