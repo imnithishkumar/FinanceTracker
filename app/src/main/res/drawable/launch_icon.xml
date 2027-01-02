@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12+ splash icon. The system draws this screen and keeps its background still, so the movement is in the icon:
      the FT monogram ripples in drifting colours, which fade out inside the 192dp circle the system shows.
-     It ends after some seconds, to leave a slow phone its computing time. -->
+     One wave there and back: on a slow phone a longer one holds up the app, and with it the full-screen colours. -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">
         <vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
@@ -47,9 +47,9 @@
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="translateX" android:valueType="floatType" android:valueFrom="-5" android:valueTo="13"
-                android:duration="780" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="780" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
                 <objectAnimator android:propertyName="translateY" android:valueType="floatType" android:valueFrom="6" android:valueTo="-3"
-                android:duration="910" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="910" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
             </set>
         </aapt:attr>
     </target>
@@ -57,9 +57,9 @@
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="translateX" android:valueType="floatType" android:valueFrom="5" android:valueTo="-12"
-                android:duration="870" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="870" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
                 <objectAnimator android:propertyName="translateY" android:valueType="floatType" android:valueFrom="-5" android:valueTo="8"
-                android:duration="1000" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="1000" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
             </set>
         </aapt:attr>
     </target>
@@ -67,9 +67,9 @@
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="translateX" android:valueType="floatType" android:valueFrom="-9" android:valueTo="8"
-                android:duration="960" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="960" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
                 <objectAnimator android:propertyName="translateY" android:valueType="floatType" android:valueFrom="3" android:valueTo="-9"
-                android:duration="1090" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="1090" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
             </set>
         </aapt:attr>
     </target>
@@ -77,22 +77,22 @@
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator android:propertyName="translateX" android:valueType="floatType" android:valueFrom="0" android:valueTo="9"
-                android:duration="1050" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="1050" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
                 <objectAnimator android:propertyName="translateY" android:valueType="floatType" android:valueFrom="5" android:valueTo="-8"
-                android:duration="1180" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="1180" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
             </set>
         </aapt:attr>
     </target>
     <target android:name="f">
         <aapt:attr name="android:animation">
             <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:valueFrom="M35,76C35,65 35,55 35,44C40,44 45,44 50,44M35,59C39,59 42,59 46,59" android:valueTo="M35,76C43,66 27,55 35,44C40,40 45,49 50,44M35,59C39,54 42,64 46,59"
-                android:duration="620" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="620" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
         </aapt:attr>
     </target>
     <target android:name="t">
         <aapt:attr name="android:animation">
             <objectAnimator android:propertyName="pathData" android:valueType="pathType" android:valueFrom="M50,33C59,33 67,33 76,33M63,33C63,47 63,62 63,76" android:valueTo="M50,33C59,26 67,40 76,33M63,33C54,47 72,62 63,76"
-                android:duration="740" android:repeatCount="9" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                android:duration="740" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
         </aapt:attr>
     </target>
 </animated-vector>
