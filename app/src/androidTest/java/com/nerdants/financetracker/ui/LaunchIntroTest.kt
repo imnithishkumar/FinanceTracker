@@ -50,15 +50,15 @@ class LaunchIntroTest {
         rule.mainClock.advanceTimeBy(2_500)
         rule.onNodeWithTag("launch-intro").assertExists()
         loaded = true
-        rule.mainClock.advanceTimeBy(2_000)
+        rule.mainClock.advanceTimeBy(2_600)
         rule.onNodeWithTag("launch-intro").assertDoesNotExist()
     }
 
     @Composable private fun Ready() { val ready = LocalLaunchReady.current; LaunchedEffect(Unit) { ready() } }
 
-    /** Nothing may keep the user out of the app, not even a splash screen or data that never arrive. */
-    @Test fun doesNotWaitForeverForTheSplashScreen() {
-        rule.setContent { LaunchIntro({ false }) { Text("Home") } }
+    /** Nothing may keep the user out of the app, not even data that never arrive. */
+    @Test fun doesNotWaitForeverForData() {
+        rule.setContent { LaunchIntro { Text("Home") } }
         rule.waitUntil(20_000) { rule.onAllNodesWithTagCount("launch-intro") == 0 }
         rule.onNodeWithText("Home").assertExists()
     }

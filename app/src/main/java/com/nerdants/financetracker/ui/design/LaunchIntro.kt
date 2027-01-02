@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -25,7 +24,6 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -33,21 +31,22 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import com.nerdants.financetracker.R
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 private const val SHORTEST = 700f        // ms of colour before the app may appear
-private const val LONGEST = 3_500L       // ms after which it appears, whatever is still loading
+private const val LONGEST = 3_500L       // ms after the app is built; then it appears, whatever is still loading
+private const val HOP = 340f             // ms
 private const val REVEAL = 1_500f        // ms
 private val Settle = CubicBezierEasing(0.35f, 0f, 0.4f, 1f)
 
@@ -55,45 +54,60 @@ private val Settle = CubicBezierEasing(0.35f, 0f, 0.4f, 1f)
 internal val LocalLaunchReady = staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
- * Once per start of the app: takes over from the splash screen with the same picture and lets liquid colour flow while the
- * app loads. Then the app forms out of the colour: bent and grainy at first, sharp in the end.
+ * Once per start of the app: liquid colour flows while the app loads, the T of the logo hops, and the app forms out of the
+ * colour: bent and grainy at first, sharp in the end. With animations switched off in the phone's settings it is gone at once.
  *
- * With animations switched off in the phone's settings it is gone at once. [splashGone] tells when the system's splash
- * screen has left; waits for it only briefly. Android 13+ gets the shaders, older phones soft lights and a fade.
+ * [curtain] shows the same colours until the app below is built; this takes over from it without a seam. Without one the
+ * colours start here. [onOpen] is called when the app begins to appear.
  */
 @Composable
-fun LaunchIntro(splashGone: () -> Boolean = { true }, content: @Composable () -> Unit) {
+internal fun LaunchIntro(curtain: LaunchCurtain? = null, onOpen: () -> Unit = {}, content: @Composable () -> Unit) {
     var played by rememberSaveable { mutableStateOf(false) }      // not again after rotating the phone
-    var showContent by remember { mutableStateOf(played) }        // after the first colours, which are then on screen sooner
+    var showContent by remember { mutableStateOf(played) }
     var ready by remember { mutableStateOf(false) }
-    var clock by remember { mutableFloatStateOf(0f) }             // ms, without the pauses in which the phone was too busy to draw
+    var clock by remember { mutableFloatStateOf(0f) }             // ms of colour
+    var hop by remember { mutableFloatStateOf(0f) }               // each 0..1
     var reveal by remember { mutableFloatStateOf(0f) }
-    val shaders = remember { if (!played && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) DreamShaders() else null }
 
-    if (!played) LaunchedEffect(Unit) {
-        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor != 0f) {
-            withTimeoutOrNull(700) { snapshotFlow(splashGone).first { it } }
-            repeat(2) { withFrameMillis { } }
+    LaunchedEffect(Unit) {
+        if (!played && currentCoroutineContext()[MotionDurationScale]?.scaleFactor != 0f) {
+            if (curtain == null) repeat(2) { withFrameMillis { } }
             showContent = true
             val start = withFrameMillis { it }
             var last = start
+            var covered = curtain != null
             while (reveal < 1f) {
                 val now = withFrameMillis { it }
-                val step = (now - last).coerceIn(0, 40).toFloat()
+                val step = (now - last).coerceIn(0, 40).toFloat()     // pauses in which the phone was too busy to draw do not count
                 last = now
-                clock += step
-                if (reveal > 0f || clock > SHORTEST && ready || now - start > LONGEST) reveal = (reveal + step / REVEAL).coerceAtMost(1f)
+                if (hop == 0f) {
+                    val shown = if (covered) curtain!!.time * 1000 else clock + step
+                    val go = shown > SHORTEST && ready || now - start > LONGEST
+                    if (!covered) clock = shown
+                    if (go && covered) {
+                        clock = shown
+                        repeat(2) { withFrameMillis { } }             // the same picture is now drawn underneath
+                        curtain!!.leave(); covered = false
+                        last = withFrameMillis { it }
+                    }
+                    if (go) { hop = 0.001f; onOpen() }
+                } else {
+                    clock += step
+                    if (hop < 1f) hop = (hop + step / HOP).coerceAtMost(1f) else reveal = (reveal + step / REVEAL).coerceAtMost(1f)
+                }
             }
         }
+        curtain?.leave()
         showContent = true
         played = true
     }
 
+    val shaders = remember { if (!played && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) DreamShaders() else null }
     Box(Modifier.fillMaxSize()) {
         if (showContent) CompositionLocalProvider(LocalLaunchReady provides { ready = true }) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 renderEffect = when {
-                    played || size.minDimension < 1f -> null
+                    played || reveal == 0f || size.minDimension < 1f -> null
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> shaders?.distort(size, clock / 1000, Settle.transform(reveal))
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                         ((1f - reveal) * 28.dp.toPx()).let { if (it > 0.5f) BlurEffect(it, it) else null }
@@ -102,15 +116,13 @@ fun LaunchIntro(splashGone: () -> Boolean = { true }, content: @Composable () ->
             }) { content() }
         }
         if (!played) {
-            val blue = colorResource(R.color.launch_background)
-            val accent = AppDesign.colors.accent
+            val blue = colorResource(R.color.launch_background).toArgb()
+            val accent = curtain?.accent ?: AppDesign.colors.accent.toArgb()
+            val painter = remember(blue, accent) { LiquidPainter(blue, accent) }
             Canvas(Modifier.fillMaxSize().testTag("launch-intro").pointerInput(Unit) { detectTapGestures { } }) {
-                val bloom = FastOutSlowInEasing.transform(part(clock, 0f, 600f))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaders != null && size.minDimension >= 1f)
-                    drawRect(shaders.colours(size, clock / 1000, Settle.transform(reveal), bloom, 5.dp.toPx(), blue, accent))
-                else softLights(clock / 1000, 1f - Settle.transform(reveal), bloom, blue, accent)
+                drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, clock / 1000, Settle.transform(reveal), 1.dp.toPx()) }
                 mark(
-                    hop = sin(part(clock, 0f, 340f) * PI.toFloat()) * 9f,
+                    hop = sin(hop * PI.toFloat()) * 9f,
                     scale = 1f + 0.35f * FastOutSlowInEasing.transform(part(reveal, 0f, 0.35f)),
                     alpha = 1f - part(reveal, 0f, 0.3f)
                 )
@@ -120,16 +132,6 @@ fun LaunchIntro(splashGone: () -> Boolean = { true }, content: @Composable () ->
 }
 
 private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
-
-/** Before Android 13: three lights drifting over the blue. */
-private fun DrawScope.softLights(time: Float, alpha: Float, bloom: Float, blue: Color, accent: Color) {
-    drawRect(blue.copy(alpha = alpha))
-    listOf(Color(0xFF2CC4DC), accent, Color(0xFF063F7C)).forEachIndexed { i, color ->
-        val turn = time * (0.9f + i * 0.25f) + i * 2.1f
-        val at = Offset(size.width * (0.5f + 0.45f * cos(turn)), size.height * (0.5f + 0.38f * sin(turn * 0.8f + i)))
-        drawRect(Brush.radialGradient(listOf(color.copy(alpha = 0.75f * alpha * bloom), color.copy(alpha = 0f)), at, size.maxDimension * 0.45f))
-    }
-}
 
 /** The FT monogram of ic_launcher_foreground, drawn part by part so that the T can move. Same size as on the splash screen. */
 private fun DrawScope.mark(hop: Float, scale: Float, alpha: Float) {

@@ -3,9 +3,7 @@
 package com.nerdants.financetracker
 
 import android.app.Application
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreSettings
-import com.google.firebase.firestore.PersistentCacheSettings
+import com.nerdants.financetracker.data.repository.appFirestore
 import com.nerdants.financetracker.util.NotificationHelper
 import com.nerdants.financetracker.work.BillReminderScheduler
 import com.nerdants.financetracker.work.HabitNotifications
@@ -23,18 +21,15 @@ class FinanceApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Offline support: must run before any other Firestore call.
-        FirebaseFirestore.getInstance().firestoreSettings = FirebaseFirestoreSettings.Builder()
-            .setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
-            .build()
-
         NotificationHelper.createChannel(this)
         HabitNotifications.createChannel(this)
 
         container = AppContainer(this)
 
+        // Everything slow runs beside the first screen, not before it.
+        appScope.launch { runCatching { appFirestore } }
         // Daily check (about 09:00) for recurring entries that came due and bills / debts that are coming up.
-        BillReminderScheduler.schedule(this)
+        appScope.launch { BillReminderScheduler.schedule(this@FinanceApp) }
 
         // Re-queue habit reminders (survives reboot already; this also fixes clock / time-zone changes).
         appScope.launch {

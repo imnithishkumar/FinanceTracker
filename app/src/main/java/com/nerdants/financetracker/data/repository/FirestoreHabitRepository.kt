@@ -27,7 +27,7 @@ import java.time.LocalDate
  */
 class FirestoreHabitRepository(
     private val uid: () -> String,
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val db: FirebaseFirestore = appFirestore
 ) : CloudHabitRepository {
 
     private fun col() = db.collection("users").document(uid()).collection("habitList")

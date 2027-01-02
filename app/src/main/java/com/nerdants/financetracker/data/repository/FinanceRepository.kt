@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import java.time.LocalDate
 import java.util.Date
 
-class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) {
+class FinanceRepository(private val db: FirebaseFirestore = appFirestore) {
 
     private fun user(uid: String) = db.collection("users").document(uid)
     private fun col(uid: String, name: String): CollectionReference = user(uid).collection(name)

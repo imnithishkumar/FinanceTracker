@@ -3,13 +3,11 @@ package com.nerdants.financetracker.ui.design
 
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.toArgb
 
 /**
  * The two halves of the launch effect, for Android 13+. Both share [COMMON], so the colours clear exactly where the app
@@ -98,16 +96,16 @@ internal class DreamShaders {
         setFloatUniform("reveal", reveal)
     }
 
-    fun colours(size: Size, time: Float, reveal: Float, bloom: Float, grid: Float, base: Color, accent: Color): ShaderBrush {
+    fun colours(size: Size, time: Float, reveal: Float, bloom: Float, grid: Float, base: Int, accent: Int): Shader {
         colours.common(size, time, reveal)
         colours.setFloatUniform("grid", grid)
         colours.setFloatUniform("bloom", bloom)
-        colours.setColorUniform("base", base.toArgb())
+        colours.setColorUniform("base", base)
         colours.setColorUniform("deep", 0xFF063F7C.toInt())
         colours.setColorUniform("bright", 0xFF2CC4DC.toInt())
         colours.setColorUniform("violet", 0xFF8B7CF8.toInt())
-        colours.setColorUniform("accent", accent.toArgb())
-        return ShaderBrush(colours)
+        colours.setColorUniform("accent", accent)
+        return colours
     }
 
     fun distort(size: Size, time: Float, reveal: Float) =
