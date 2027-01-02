@@ -340,7 +340,9 @@ object StatementImport {
         val existingIds = existing.map { it.id }.toHashSet()
         val seen = HashMap<String, Int>()
         // "possible duplicate": an entry the user typed by hand with the same day, amount and direction
-        val manual = existing.filter { !it.id.startsWith("imp_") && (it.isIncome || it.isExpense) }
+        val manual = existing.filter { !it.id.startsWith("imp_") && (it.isIncome || it.isExpense || it.isTransfer) }
+            // A card bill is money out of the bank and money into the card.
+            .flatMap { if (it.isTransfer) listOf(it.copy(type = "EXPENSE"), it.copy(type = "INCOME")) else listOf(it) }
             .groupBy { Triple(it.date, Math.round(it.amount * 100), it.isExpense) }
         return parsed.map { r ->
             val base = "$accountId|${r.date}|${Math.round(r.amount * 100)}|${if (r.isExpense) "E" else "I"}|${r.description.lowercase()}"

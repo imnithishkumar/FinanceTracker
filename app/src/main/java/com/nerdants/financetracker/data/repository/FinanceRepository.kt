@@ -122,6 +122,15 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
             .addOnFailureListener(onError)
     }
 
+    /** One document moves the money, so the bank and the card can never disagree. */
+    fun saveCardPayment(
+        uid: String, id: String?, fromId: String, cardId: String, amount: Double, date: LocalDate, note: String, onError: (Throwable) -> Unit
+    ) {
+        col(uid, "transactions").let { if (id != null) it.document(id) else it.document() }
+            .set(txMap(amount, TxType.TRANSFER, CARD_BILL, date, note, fromId) + ("toAccountId" to cardId))
+            .addOnFailureListener(onError)
+    }
+
     fun deleteTransaction(uid: String, id: String, onError: (Throwable) -> Unit) {
         col(uid, "transactions").document(id).delete().addOnFailureListener(onError)
     }
@@ -194,14 +203,16 @@ class FinanceRepository(private val db: FirebaseFirestore = FirebaseFirestore.ge
      */
     fun deleteAccountAndMove(
         uid: String, accountId: String, moveToId: String,
-        txIds: List<String>, ruleIds: List<String>, onError: (Throwable) -> Unit
+        txIds: List<String>, ruleIds: List<String>, billIds: List<String>, onError: (Throwable) -> Unit
     ) {
         val accRef = col(uid, "accounts").document(accountId)
-        val refs = ruleIds.map { col(uid, "recurring").document(it) } + txIds.map { col(uid, "transactions").document(it) }
+        val refs = ruleIds.map { col(uid, "recurring").document(it) to "accountId" } +
+            txIds.map { col(uid, "transactions").document(it) to "accountId" } +
+            billIds.map { col(uid, "transactions").document(it) to "toAccountId" }
         val chunks = refs.chunked(450).ifEmpty { listOf(emptyList()) }
         chunks.forEachIndexed { i, chunk ->
             val batch = db.batch()
-            chunk.forEach { batch.update(it, "accountId", moveToId) }
+            chunk.forEach { (ref, field) -> batch.update(ref, field, moveToId) }
             if (i == chunks.lastIndex) batch.delete(accRef)
             batch.commit().addOnFailureListener(onError)
         }

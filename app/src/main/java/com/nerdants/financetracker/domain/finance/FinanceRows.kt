@@ -7,7 +7,7 @@ import java.time.LocalDate
 data class TxRow(
     val id: String,
     val amount: Double,
-    val type: String,                 // INCOME / EXPENSE / DEBT_IN / DEBT_OUT
+    val type: String,                 // INCOME / EXPENSE / DEBT_IN / DEBT_OUT / TRANSFER
     val category: String,
     val note: String,
     val date: LocalDate,
@@ -15,8 +15,11 @@ data class TxRow(
     val goalId: String = "",
     /** Created by a recurring rule or a CSV import, not typed by the user. Does not count as "logging". */
     val automatic: Boolean = false,
-    val debtLinked: Boolean = false
+    val debtLinked: Boolean = false,
+    /** Card bill payments only: the card that is paid. */
+    val toAccountId: String = ""
 ) {
     val isIncome: Boolean get() = type == "INCOME"
     val isExpense: Boolean get() = type == "EXPENSE"
+    val isTransfer: Boolean get() = type == "TRANSFER"
 }

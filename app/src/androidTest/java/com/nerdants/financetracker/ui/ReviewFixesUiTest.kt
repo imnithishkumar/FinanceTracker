@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -34,6 +35,7 @@ import com.nerdants.financetracker.data.model.AccountType
 import com.nerdants.financetracker.data.model.Debt
 import com.nerdants.financetracker.data.model.DebtStatus
 import com.nerdants.financetracker.data.model.DebtUi
+import com.nerdants.financetracker.data.model.Transaction
 import com.nerdants.financetracker.data.repository.RoomHabitRepository
 import com.nerdants.financetracker.domain.finance.Frequency
 import com.nerdants.financetracker.domain.finance.RecurringSpec
@@ -49,6 +51,7 @@ import com.nerdants.financetracker.domain.usecase.SaveHabitUseCase
 import com.nerdants.financetracker.domain.usecase.ToggleCompletionUseCase
 import com.nerdants.financetracker.ui.accounts.AccountCard
 import com.nerdants.financetracker.ui.accounts.AccountDialog
+import com.nerdants.financetracker.ui.accounts.PayCardDialog
 import com.nerdants.financetracker.ui.capture.ManageCategoriesDialog
 import com.nerdants.financetracker.ui.debts.DebtCard
 import com.nerdants.financetracker.ui.habits.HabitsScreen
@@ -102,6 +105,45 @@ class ReviewFixesUiTest {
         show { AccountCard(card(-36350.39, 50000.0), {}, {}) }
         rule.onNodeWithText("₹36,350.39").assertIsDisplayed()
         rule.onNodeWithText("₹13,649.61 available of ₹50,000.00").assertIsDisplayed()
+    }
+
+    private val sbi = AccountSummary(Account("sbi", "SBI", AccountType.BANK.name, 40000.0), 0.0, 0.0, 0.0, 0)
+
+    @Test fun payBillStartsWithTheFullAmountAndTheUsualAccount() {
+        var paid: Pair<Double, String>? = null
+        show { PayCardDialog(card(-36350.39, 50000.0), listOf(card(-36350.39, 50000.0), sbi), "sbi", null, {}, { a, from, _, _ -> paid = a to from }) }
+        rule.onNodeWithText("SBI after this: ₹3,649.61").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Still owed on the card: ₹0.00").assertExists()
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(36350.39 to "sbi", paid)
+    }
+
+    @Test fun payingPartOfTheBillShowsWhatIsLeft() {
+        show { PayCardDialog(card(-36350.39, 50000.0), listOf(sbi), "sbi", null, {}, { _, _, _, _ -> }) }
+        rule.onNodeWithText("Amount paid").performTextReplacement("10000")
+        rule.onNodeWithText("Still owed on the card: ₹26,350.39").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aSavedPaymentCanBeCorrectedOrDeleted() {
+        // The card owes 26,350.39 and SBI holds 30,000 AFTER this payment of 10,000.
+        val after = sbi.copy(billsPaid = 10000.0)
+        val t = Transaction(id = "b", amount = 10000.0, type = "TRANSFER", accountId = "sbi", toAccountId = "c")
+        var deleted = 0
+        show { PayCardDialog(card(-26350.39, 50000.0), listOf(after), "sbi", t, {}, { _, _, _, _ -> }, { deleted++ }) }
+        rule.onNodeWithText("You owe ₹36,350.39 on ICICI.").assertIsDisplayed()
+        rule.onNodeWithText("SBI after this: ₹30,000.00").assertExists()
+        rule.onNodeWithText("Delete this payment").performScrollTo().performClick()
+        assertEquals(1, deleted)
+    }
+
+    @Test fun payBillIsOfferedOnlyWhenSomethingIsOwed() {
+        var pays = 0
+        var s by mutableStateOf(card(-100.0, 50000.0))
+        show { AccountCard(s, {}, {}, { pays++ }) }
+        rule.onNodeWithText("Pay bill").performClick()
+        assertEquals(1, pays)
+        s = card(0.0, 50000.0)
+        rule.onNodeWithText("Pay bill").assertDoesNotExist()
     }
 
     // ---- categories

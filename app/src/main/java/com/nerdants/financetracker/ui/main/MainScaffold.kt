@@ -34,7 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nerdants.financetracker.data.model.Transaction
 import com.nerdants.financetracker.data.model.isDebtLinked
+import com.nerdants.financetracker.data.model.isTransfer
+import com.nerdants.financetracker.ui.accounts.PayCardDialog
 import com.nerdants.financetracker.ui.capture.CaptureScreen
 import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.Features
@@ -88,6 +91,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
+    var billPayment by remember { mutableStateOf<Transaction?>(null) }
     var confirmSignOut by remember { mutableStateOf(false) }
     val load by vm.loadState.collectAsStateWithLifecycle()
     val deletedBudget by vm.deletedBudget.collectAsStateWithLifecycle()
@@ -149,7 +153,8 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             tabStates.SaveableStateProvider(tab) { when (tab) {
                 TAB_DASHBOARD -> LoadGate(load, vm::retryLoad) { DashboardHost(vm, onEdit = { t ->
-                    if (t.isDebtLinked) {
+                    if (t.isTransfer) billPayment = t
+                    else if (t.isDebtLinked) {
                         // debt entries are managed on the Debts tab so balances and debt records stay in sync
                         vm.postMessage("This entry belongs to a debt. Manage it on the Debts tab.")
                         open(TAB_DEBTS)
@@ -165,6 +170,15 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
         }
     }
 
+    billPayment?.let { t ->
+        val summaries by vm.accountSummaries.collectAsStateWithLifecycle()
+        val card = summaries.firstOrNull { it.account.id == t.toAccountId }
+        if (card != null) PayCardDialog(
+            card, summaries, t.accountId, existing = t, onDismiss = { billPayment = null },
+            onSave = { amount, fromId, date, note -> vm.saveCardPayment(t.id, t.toAccountId, fromId, amount, date, note); billPayment = null },
+            onDelete = { vm.deleteTransaction(t.id); billPayment = null }
+        )
+    }
     if (showSettings) SettingsDialog(onDismiss = { showSettings = false })
     if (showExport) {
         val filter by vm.filter.collectAsStateWithLifecycle()

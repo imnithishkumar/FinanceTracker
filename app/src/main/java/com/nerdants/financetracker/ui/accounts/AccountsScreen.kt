@@ -29,6 +29,8 @@ import kotlin.math.abs
 fun AccountsScreen(vm: MainViewModel) {
     val summaries by vm.accountSummaries.collectAsStateWithLifecycle()
     var editTarget by remember { mutableStateOf<AccountSummary?>(null) }
+    var payTarget by remember { mutableStateOf<AccountSummary?>(null) }
+    val startAccountId by vm.startAccountId.collectAsStateWithLifecycle()
     var showNew by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<AccountSummary?>(null) }
 
@@ -48,7 +50,8 @@ fun AccountsScreen(vm: MainViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(summaries, key = { it.account.id }) { s ->
-            AccountCard(s, onEdit = { editTarget = s }, onDelete = { deleteTarget = s })
+            AccountCard(s, onEdit = { editTarget = s }, onDelete = { deleteTarget = s },
+                onPay = { payTarget = s })
         }
     }
 
@@ -65,6 +68,12 @@ fun AccountsScreen(vm: MainViewModel) {
         )
     }
 
+    payTarget?.let { card ->
+        PayCardDialog(card, summaries, startAccountId, existing = null, onDismiss = { payTarget = null }, onSave = { amount, fromId, date, note ->
+            vm.saveCardPayment(null, card.account.id, fromId, amount, date, note); payTarget = null
+        })
+    }
+
     deleteTarget?.let { s ->
         DeleteAccountDialog(
             s = s,
@@ -77,7 +86,7 @@ fun AccountsScreen(vm: MainViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> Unit) {
+internal fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> Unit, onPay: () -> Unit = {}) {
     val type = s.account.accountType
     val negative = s.balance < 0
     val owed = type.isCredit && negative          // credit card: negative balance = amount owed
@@ -107,10 +116,11 @@ internal fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> 
             if (negative && !owed) {
                 Text("Overdrawn", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
             }
+            if (owed) AppButton(onClick = onPay) { Text("Pay bill") }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Stat("Total spent", s.spent)
                 Stat("Spent this month", s.spentThisMonth)
-                Stat("Received", s.income)
+                if (type.isCredit) Stat("Paid", s.paidOff + s.income) else Stat("Received", s.income)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onEdit) { Text("Edit") }

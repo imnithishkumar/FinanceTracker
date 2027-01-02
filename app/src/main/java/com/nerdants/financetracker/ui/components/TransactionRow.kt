@@ -19,9 +19,9 @@ import com.nerdants.financetracker.util.Money
 /** From this text size on, things that normally sit side by side are stacked. */
 const val LARGE_TEXT = 1.5f
 
-/** One entry. The amount is the biggest text; a tap opens the entry, where it can be changed or deleted. */
+/** [inflow] null = money moved between own accounts, neither income nor spending. The amount is the biggest text; a tap opens the entry, where it can be changed or deleted. */
 @Composable
-fun TransactionRow(category: String, details: String, amount: Double, inflow: Boolean, onClick: (() -> Unit)?) {
+fun TransactionRow(category: String, details: String, amount: Double, inflow: Boolean?, onClick: (() -> Unit)?) {
     val c = AppDesign.colors
     val texts: @Composable () -> Unit = {
         Text(category, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
@@ -29,8 +29,8 @@ fun TransactionRow(category: String, details: String, amount: Double, inflow: Bo
     }
     val value: @Composable () -> Unit = {
         Text(
-            (if (inflow) "+" else "−") + Money.format(amount), style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold, color = if (inflow) c.income else c.expense, maxLines = 1
+            (when (inflow) { true -> "+"; false -> "−"; null -> "" }) + Money.format(amount), style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold, color = when (inflow) { true -> c.income; false -> c.expense; null -> c.text }, maxLines = 1
         )
     }
     AppCard(Modifier.fillMaxWidth()) {

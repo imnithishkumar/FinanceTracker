@@ -37,10 +37,10 @@ object TxSearch {
         val out = rows.filter { r ->
             (q.types.isEmpty() || r.type in q.types) &&
                 (q.category == null || r.category.equals(q.category, ignoreCase = true)) &&
-                (q.accountId == null || r.accountId == q.accountId) &&
+                (q.accountId == null || r.accountId == q.accountId || (r.isTransfer && r.toAccountId == q.accountId)) &&
                 (q.from == null || !r.date.isBefore(q.from)) &&
                 (q.to == null || !r.date.isAfter(q.to)) &&
-                matchers.all { it(r, accountName(r.accountId)) }
+                matchers.all { it(r, accountName(r.accountId) + if (r.isTransfer) " " + accountName(r.toAccountId) else "") }
         }
         return when (q.sort) {
             SortOrder.DATE_DESC -> out.sortedByDescending { it.date }

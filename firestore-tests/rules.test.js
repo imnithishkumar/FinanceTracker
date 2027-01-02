@@ -59,3 +59,14 @@ test('categories: hide a built-in one and move an entry', async () => {
   await assertSucceeds(setDoc(tx, { amount: 16, type: 'EXPENSE', category: 'Food', date: Timestamp.now() }));
   await assertSucceeds(updateDoc(tx, { category: 'Meals' }));
 });
+
+test('card bill: names the card, and only a card bill does', async () => {
+  const ref = doc(me, 'users/me/transactions/b1');
+  const bill = { amount: 1000, type: 'TRANSFER', category: 'Card bill', date: Timestamp.now(), note: '', accountId: 'sbi', toAccountId: 'icici' };
+  await assertSucceeds(setDoc(ref, bill));
+  await assertSucceeds(updateDoc(ref, { toAccountId: 'default' }));          // the card was deleted
+  await assertFails(setDoc(ref, { ...bill, toAccountId: '' }));
+  const { toAccountId, ...noCard } = bill;
+  await assertFails(setDoc(ref, noCard));
+  await assertFails(setDoc(ref, { ...bill, type: 'EXPENSE' }));
+});

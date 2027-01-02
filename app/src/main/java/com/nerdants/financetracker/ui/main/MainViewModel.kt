@@ -89,24 +89,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Derived state ----
     /** Balances are DERIVED (opening + income - spent), so add/edit/delete can never leave them stale. */
     val accountSummaries: StateFlow<List<AccountSummary>> = combine(accounts, transactions) { accs, tx ->
-        val known = accs.map { it.id }.toSet()
-        val month = YearMonth.now()
-        // Transactions pointing at a deleted/unknown account are shown under the default account.
-        val byAccount = tx.groupBy { it.effectiveAccountId.takeIf { id -> id in known } ?: DEFAULT_ACCOUNT_ID }
-        accs.map { a ->
-            val list = byAccount[a.id].orEmpty()
-            AccountSummary(
-                account = a,
-                income = list.filter { it.isIncome }.sumOf { it.amount },
-                spent = list.filter { it.isExpense }.sumOf { it.amount },
-                spentThisMonth = list.filter {
-                    it.isExpense && YearMonth.from(it.date.toCalendarDate()) == month
-                }.sumOf { it.amount },
-                txCount = list.size,
-                debtIn = list.filter { it.isDebtIn }.sumOf { it.amount },
-                debtOut = list.filter { it.isDebtOut }.sumOf { it.amount }
-            )
-        }
+        summarize(accs, tx, YearMonth.now())
     }.share(emptyList())
 
     /** The balance in the top bar: cash, bank and wallet accounts, without credit cards. */
@@ -306,8 +289,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (accountId == moveToId) return
         val ids = transactions.value.filter { it.accountId == accountId }.map { it.id }
         val ruleIds = recurringRules.value.filter { it.accountId == accountId }.map { it.id }
-        repo.deleteAccountAndMove(uid, accountId, moveToId, ids, ruleIds, onError)
+        val billIds = transactions.value.filter { it.isTransfer && it.toAccountId == accountId }.map { it.id }
+        repo.deleteAccountAndMove(uid, accountId, moveToId, ids, ruleIds, billIds, onError)
         _message.value = "Account deleted"
+    }
+
+    /** Pays (part of) a credit card bill from another account. [id] == null records a new payment. */
+    fun saveCardPayment(id: String?, cardId: String, fromId: String, amount: Double, date: LocalDate, note: String) {
+        if (cardId == fromId) return
+        repo.saveCardPayment(uid, id, fromId, cardId, amount, date, note.trim(), onError)
+        _message.value = if (id == null) "Bill payment saved" else "Bill payment updated"
     }
 
     // ---- Debt actions ----

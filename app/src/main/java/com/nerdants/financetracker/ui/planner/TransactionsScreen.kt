@@ -128,8 +128,8 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
             val t = byId[r.id]
             TransactionRow(
                 r.category,
-                listOfNotNull(r.date.pretty(), accountNames[r.accountId] ?: "Default account", r.note.ifBlank { null }).joinToString(" · "),
-                r.amount, inflow = r.isIncome || r.type == "DEBT_IN", onClick = t?.let { { onEdit(it) } }
+                listOfNotNull(r.date.pretty(), (accountNames[r.accountId] ?: "Default account") + if (r.isTransfer) " → " + (accountNames[r.toAccountId] ?: "card") else "", r.note.ifBlank { null }).joinToString(" · "),
+                r.amount, inflow = if (r.isTransfer) null else r.isIncome || r.type == "DEBT_IN", onClick = t?.let { { onEdit(it) } }
             )
         }
     }

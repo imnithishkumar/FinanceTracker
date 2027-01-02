@@ -40,6 +40,6 @@ class EntryDrafts {
 /** The account to start with: the one used last, else the one most of the latest typed entries use. */
 fun startAccount(lastUsed: String?, rows: List<TxRow>, known: Set<String>, default: String): String =
     lastUsed?.takeIf { it in known }
-        ?: rows.filter { !it.automatic && !it.debtLinked && it.accountId in known }.sortedByDescending { it.date }.take(10)
+        ?: rows.filter { (it.isExpense || it.isIncome) && !it.automatic && !it.debtLinked && it.accountId in known }.sortedByDescending { it.date }.take(10)
             .groupingBy { it.accountId }.eachCount().maxByOrNull { it.value }?.key
         ?: default

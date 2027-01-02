@@ -10,14 +10,17 @@ service cloud.firestore {
     // accountId / link are optional so documents written by older versions stay valid.
     // DEBT_IN / DEBT_OUT are written by the Debts feature.
     function validTx(d) {
-      return d.keys().hasOnly(['amount', 'type', 'category', 'date', 'note', 'accountId', 'link', 'recurringId', 'goalId'])
+      return d.keys().hasOnly(['amount', 'type', 'category', 'date', 'note', 'accountId', 'link', 'recurringId', 'goalId', 'toAccountId'])
         && d.keys().hasAll(['amount', 'type', 'category', 'date'])
         && d.amount is number && d.amount > 0 && d.amount < 1000000000000
-        && d.type in ['INCOME', 'EXPENSE', 'DEBT_IN', 'DEBT_OUT']
+        && d.type in ['INCOME', 'EXPENSE', 'DEBT_IN', 'DEBT_OUT', 'TRANSFER']
         && d.category is string && d.category.size() > 0 && d.category.size() <= 30
         && d.date is timestamp
         && (!('note' in d) || (d.note is string && d.note.size() <= 200))
         && (!('accountId' in d) || (d.accountId is string && d.accountId.size() <= 40))
+        // A card bill (TRANSFER) names the card it pays; no other entry has one.
+        && (d.type == 'TRANSFER') == ('toAccountId' in d)
+        && (!('toAccountId' in d) || (d.toAccountId is string && d.toAccountId.size() > 0 && d.toAccountId.size() <= 40))
         && (!('link' in d) || (d.link is string && d.link.size() <= 60))
         && (!('recurringId' in d) || (d.recurringId is string && d.recurringId.size() <= 40))
         && (!('goalId' in d) || (d.goalId is string && d.goalId.size() <= 40));

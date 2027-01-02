@@ -27,6 +27,7 @@ import com.nerdants.financetracker.data.model.BudgetStatus
 import com.nerdants.financetracker.data.model.Transaction
 import com.nerdants.financetracker.data.model.effectiveAccountId
 import com.nerdants.financetracker.data.model.isInflow
+import com.nerdants.financetracker.data.model.isTransfer
 import com.nerdants.financetracker.ui.components.DropdownField
 import com.nerdants.financetracker.ui.components.TransactionRow
 import com.nerdants.financetracker.ui.main.MainViewModel
@@ -103,8 +104,8 @@ fun DashboardScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
         items(if (showAll) rangeTx else rangeTx.take(RECENT), key = { it.id }) { t ->
             TransactionRow(
                 t.category,
-                listOfNotNull(t.date.toCalendarDate().format(DAY_FMT), accountNames[t.effectiveAccountId] ?: "Default account", t.note.ifBlank { null }).joinToString(" · "),
-                t.amount, t.isInflow, onClick = { onEdit(t) }
+                listOfNotNull(t.date.toCalendarDate().format(DAY_FMT), (accountNames[t.effectiveAccountId] ?: "Default account") + if (t.isTransfer) " → " + (accountNames[t.toAccountId] ?: "card") else "", t.note.ifBlank { null }).joinToString(" · "),
+                t.amount, if (t.isTransfer) null else t.isInflow, onClick = { onEdit(t) }
             )
         }
 
