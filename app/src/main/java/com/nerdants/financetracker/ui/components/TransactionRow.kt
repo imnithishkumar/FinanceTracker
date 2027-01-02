@@ -19,7 +19,10 @@ import com.nerdants.financetracker.util.Money
 /** From this text size on, things that normally sit side by side are stacked. */
 const val LARGE_TEXT = 1.5f
 
-/** [inflow] null = money moved between own accounts, neither income nor spending. The amount is the biggest text; a tap opens the entry, where it can be changed or deleted. */
+/** Says where the money went, because a goal entry has no plus or minus. */
+fun goalNote(isGoalMove: Boolean, putIn: Boolean): String? = if (!isGoalMove) null else if (putIn) "Put into a savings goal" else "Taken back from a savings goal"
+
+/** [inflow] null = money moved between own accounts or into a goal, neither income nor spending. The amount is the biggest text; a tap opens the entry, where it can be changed or deleted. */
 @Composable
 fun TransactionRow(category: String, details: String, amount: Double, inflow: Boolean?, onClick: (() -> Unit)?) {
     val c = AppDesign.colors

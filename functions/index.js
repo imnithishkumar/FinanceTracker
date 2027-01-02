@@ -129,14 +129,15 @@ async function summarize(uid, start, end) {
     .where("date", ">=", admin.firestore.Timestamp.fromDate(start))
     .where("date", "<", admin.firestore.Timestamp.fromDate(end))
     .get();
-  let income = 0, expense = 0;
+  let income = 0, expense = 0, saved = 0;
   const byCat = {};
   snap.forEach((doc) => {
     const t = doc.data();
-    if (t.type === "INCOME") income += t.amount;
+    if (t.goalId && (t.type === "INCOME" || t.type === "EXPENSE")) saved += t.type === "EXPENSE" ? t.amount : -t.amount;   // savings goal: neither income nor spending
+    else if (t.type === "INCOME") income += t.amount;
     else if (t.type === "EXPENSE") { expense += t.amount; byCat[t.category] = (byCat[t.category] || 0) + t.amount; }
   });
-  return { income, expense, byCat, count: snap.size };
+  return { income, expense, saved, byCat, count: snap.size };
 }
 
 async function sendReport(uid, email, start, end, label) {
@@ -146,11 +147,12 @@ async function sendReport(uid, email, start, end, label) {
   const html =
     `<h2>Your report for ${escapeHtml(label)}</h2>` +
     `<p>Income: <b>${money(s.income)}</b><br>Expenses: <b>${money(s.expense)}</b><br>` +
+    (s.saved ? `Saved in goals: <b>${money(s.saved)}</b><br>` : "") +
     `Net: <b>${money(s.income - s.expense)}</b><br>Transactions: ${s.count}</p>` +
     (cats.length ? `<h3>Spending by category</h3><table cellpadding="4">${rows}</table>` +
       `<p>Highest spending: <b>${escapeHtml(cats[0][0])}</b> (${money(cats[0][1])})</p>` : "<p>No expenses recorded.</p>");
   const text =
-    `Report for ${label}\nIncome: ${money(s.income)}\nExpenses: ${money(s.expense)}\nNet: ${money(s.income - s.expense)}\n` +
+    `Report for ${label}\nIncome: ${money(s.income)}\nExpenses: ${money(s.expense)}\n${s.saved ? `Saved in goals: ${money(s.saved)}\n` : ""}Net: ${money(s.income - s.expense)}\n` +
     cats.map(([c, v]) => `${c}: ${money(v)}`).join("\n");
   await queueMail(email, `Finance Tracker report: ${label}`, text, html);
 }

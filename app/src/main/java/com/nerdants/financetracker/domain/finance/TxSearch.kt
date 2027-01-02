@@ -10,7 +10,7 @@ enum class SortOrder(val label: String) {
 
 data class TxQuery(
     val text: String = "",
-    val types: Set<String> = emptySet(),        // empty = all (INCOME / EXPENSE / DEBT_IN / DEBT_OUT)
+    val types: Set<String> = emptySet(),        // empty = all (INCOME / EXPENSE / GOAL / DEBT_IN / DEBT_OUT)
     val category: String? = null,
     val accountId: String? = null,
     val from: LocalDate? = null,
@@ -35,7 +35,7 @@ object TxSearch {
         val tokens = tokenize(q.text)
         val matchers = tokens.map { matcher(it) }
         val out = rows.filter { r ->
-            (q.types.isEmpty() || r.type in q.types) &&
+            (q.types.isEmpty() || (if (r.isGoalMove) "GOAL" else r.type) in q.types) &&
                 (q.category == null || r.category.equals(q.category, ignoreCase = true)) &&
                 (q.accountId == null || r.accountId == q.accountId || (r.isTransfer && r.toAccountId == q.accountId)) &&
                 (q.from == null || !r.date.isBefore(q.from)) &&
@@ -113,11 +113,12 @@ object TxSearch {
     private fun textHit(r: TxRow, account: String, needle: String): Boolean =
         r.note.lowercase().contains(needle) || r.category.lowercase().contains(needle) || account.lowercase().contains(needle)
 
-    data class Totals(val income: Double, val expense: Double, val count: Int)
+    data class Totals(val income: Double, val expense: Double, val count: Int, val saved: Double = 0.0)
 
     fun totals(rows: List<TxRow>) = Totals(
-        income = rows.filter { it.isIncome }.sumOf { it.amount },
-        expense = rows.filter { it.isExpense }.sumOf { it.amount },
-        count = rows.size
+        income = rows.filter { it.isEarning }.sumOf { it.amount },
+        expense = rows.filter { it.isSpending }.sumOf { it.amount },
+        count = rows.size,
+        saved = rows.filter { it.isGoalMove }.sumOf { if (it.isExpense) it.amount else -it.amount }
     )
 }

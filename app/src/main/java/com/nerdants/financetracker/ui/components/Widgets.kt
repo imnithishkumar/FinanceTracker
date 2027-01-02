@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -25,6 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -85,7 +89,7 @@ fun DropdownField(
     Box(modifier.onSizeChanged { fieldWidth = with(density) { it.width.toDp() } }) {
         AppTextField(
             value = value, onValueChange = {}, readOnly = true, isError = isError,
-            label = { Text(label) }, trailingIcon = { Text(if (expanded) "▴" else "▾") },
+            label = { Text(label) }, trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(28.dp).rotate(if (expanded) 180f else 0f)) },
             modifier = Modifier.fillMaxWidth()
         )
         Box(Modifier.matchParentSize().clickable { query = ""; expanded = true })
@@ -170,7 +174,7 @@ fun AddCategoryDialog(existing: List<String>, onDismiss: () -> Unit, onConfirm: 
             AppTextField(
                 value = name, onValueChange = { name = it }, singleLine = true,
                 label = { Text("Category name") }, isError = error != null,
-                supportingText = { error?.let { Text(it) } }
+                supportingText = error?.let { { Text(it) } }
             )
         },
         confirmButton = {

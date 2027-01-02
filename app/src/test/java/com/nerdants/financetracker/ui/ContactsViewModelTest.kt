@@ -130,7 +130,7 @@ class ContactsViewModelTest {
         val vm = newVm(); watch(vm); val msgs = messages(vm)
         vm.organiseExistingDebts()
         assertEquals(1, repo.store.value.size); assertEquals(setOf("d1", "d2"), links.linked.keys)
-        assertEquals(listOf("Linked 2 debts to 1 new contact(s)"), msgs)
+        assertEquals(listOf("Linked 2 debts to 1 new person"), msgs)
     }
 
     @Test fun aContactDeletedOnThePhoneIsFlaggedAndKeepsItsData() = runTest {

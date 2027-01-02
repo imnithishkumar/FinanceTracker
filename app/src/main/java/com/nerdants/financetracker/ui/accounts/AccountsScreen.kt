@@ -20,6 +20,7 @@ import com.nerdants.financetracker.data.model.*
 import com.nerdants.financetracker.ui.components.DropdownField
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
+import com.nerdants.financetracker.util.plural
 import com.nerdants.financetracker.util.toInputString
 import com.nerdants.financetracker.domain.finance.CreditCard
 import com.nerdants.financetracker.util.Validators
@@ -93,19 +94,20 @@ internal fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> 
 
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(s.account.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(type.label, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Column(horizontalAlignment = Alignment.End) {
+            SideOrBelow(Modifier.fillMaxWidth(), side = {
+                Column {
                     Text(if (owed) "Owed" else "Balance", style = MaterialTheme.typography.labelSmall)
                     Text(
                         Money.format(if (owed) -s.balance else s.balance),
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         color = if (negative && !owed) MaterialTheme.colorScheme.error else Color.Unspecified
                     )
+                }
+            }) {
+                Column {
+                    Text(s.account.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(type.label, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             s.available?.let { CardLimit(s, it) }
@@ -116,17 +118,18 @@ internal fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> 
             if (negative && !owed) {
                 Text("Overdrawn", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
             }
-            if (owed) AppButton(onClick = onPay) { Text("Pay bill") }
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (owed) AppOutlinedButton(onClick = onPay) { Text("Pay bill") }
+            AmountRow(Modifier.fillMaxWidth()) {
                 Stat("Total spent", s.spent)
                 Stat("Spent this month", s.spentThisMonth)
                 if (type.isCredit) Stat("Paid", s.paidOff + s.income) else Stat("Received", s.income)
+                if (s.toGoals != 0.0) Stat("To goals", s.toGoals)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onEdit) { Text("Edit") }
                 if (s.account.id != DEFAULT_ACCOUNT_ID) TextButton(onClick = onDelete) { Text("Delete") }
                 Spacer(Modifier.weight(1f))
-                Text("${s.txCount} transactions", style = MaterialTheme.typography.bodySmall)
+                Text(plural(s.txCount, "transaction"), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -136,12 +139,15 @@ internal fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> 
 @Composable
 private fun CardLimit(s: AccountSummary, available: Double) {
     val limit = s.account.creditLimit ?: return
+    val over = available < -0.005
     LinearProgressIndicator(
         progress = { (-s.balance / limit).toFloat().coerceIn(0f, 1f) },
-        color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+        color = if (over) AppDesign.colors.warning else MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
         drawStopIndicator = {}, modifier = Modifier.fillMaxWidth()
     )
-    Text("${Money.format(available)} available of ${Money.format(limit)}", style = MaterialTheme.typography.bodySmall,
+    if (over) Text("Over limit by ${Money.format(-available)} (limit ${Money.format(limit)})", style = MaterialTheme.typography.bodyMedium,
+        color = AppDesign.colors.warning, fontWeight = FontWeight.SemiBold)
+    else Text("${Money.format(available)} available of ${Money.format(limit)}", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -170,7 +176,7 @@ private fun amountText(v: String) = v.length <= 14 && v.all { it.isDigit() || it
 @Composable
 private fun AmountField(label: String, value: String, onChange: (String) -> Unit, error: String?) = AppTextField(
     value = value, onValueChange = { if (amountText(it)) onChange(it) },
-    label = { Text(label) }, singleLine = true, isError = error != null, supportingText = { error?.let { Text(it) } },
+    label = { Text(label) }, singleLine = true, isError = error != null, supportingText = error?.let { { Text(it) } },
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth()
 )
 
@@ -216,7 +222,7 @@ internal fun AccountDialog(
                 AppTextField(
                     value = name, onValueChange = { name = it }, singleLine = true,
                     label = { Text("Name (e.g. HDFC Credit Card)") }, isError = nameErr != null,
-                    supportingText = { nameErr?.let { Text(it) } }, modifier = Modifier.fillMaxWidth()
+                    supportingText = nameErr?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth()
                 )
                 DropdownField(
                     label = "Type", value = type.label,
@@ -282,7 +288,7 @@ private fun DeleteAccountDialog(
                 if (s.txCount == 0) {
                     Text("This account has no transactions.")
                 } else {
-                    Text("It has ${s.txCount} transactions. They will be moved so your income and spending history stays intact.")
+                    Text("It has ${plural(s.txCount, "transaction")}. Moving them keeps your income and spending history intact.")
                     DropdownField(
                         label = "Move transactions to",
                         value = others.first { it.id == moveTo }.name,

@@ -1,6 +1,10 @@
 // app/src/main/java/com/nerdants/financetracker/ui/contacts/PeopleScreen.kt   (NEW)
 package com.nerdants.financetracker.ui.contacts
 
+import com.nerdants.financetracker.ui.design.SideOrBelow
+import com.nerdants.financetracker.ui.design.AmountRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +41,8 @@ import com.nerdants.financetracker.domain.model.Contact
 import com.nerdants.financetracker.domain.model.ContactDebt
 import com.nerdants.financetracker.domain.model.ContactSummary
 import com.nerdants.financetracker.domain.model.Direction
+import androidx.compose.ui.platform.LocalDensity
+import com.nerdants.financetracker.ui.components.LARGE_TEXT
 import com.nerdants.financetracker.ui.design.AppAlertDialog
 import com.nerdants.financetracker.ui.design.AppButton
 import com.nerdants.financetracker.ui.design.screenPadding
@@ -45,6 +51,7 @@ import com.nerdants.financetracker.ui.design.AppDesign
 import com.nerdants.financetracker.ui.design.AppOutlinedButton
 import com.nerdants.financetracker.ui.design.AppTextField
 import com.nerdants.financetracker.util.Money
+import com.nerdants.financetracker.util.plural
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -110,9 +117,9 @@ private fun ContactList(s: ContactsUiState.Content, vm: ContactsViewModel, onOpe
             item {
                 AppCard(Modifier.fillMaxWidth(), tint = cs.primary) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${s.legacyDebtCount} debt(s) are not linked to a person yet", fontWeight = FontWeight.SemiBold)
-                        Text("Organise them to see one balance per person. Nothing is renamed or deleted.", style = MaterialTheme.typography.bodySmall)
-                        AppButton(onClick = vm::organiseExistingDebts) { Text("Organise by name") }
+                        Text(plural(s.legacyDebtCount, "debt is", "debts are") + " not linked to a person yet", fontWeight = FontWeight.SemiBold)
+                        Text("Organise by name to see one balance per person. Nothing is renamed or deleted.", style = MaterialTheme.typography.bodySmall)
+                        AppOutlinedButton(onClick = vm::organiseExistingDebts) { Text("Organise by name") }
                     }
                 }
             }
@@ -120,7 +127,7 @@ private fun ContactList(s: ContactsUiState.Content, vm: ContactsViewModel, onOpe
         if (s.missingOnDevice > 0) {
             item {
                 Text(
-                    "${s.missingOnDevice} contact(s) were removed from your phone. Their details and debts are still here.",
+                    plural(s.missingOnDevice, "contact was", "contacts were") + " removed from your phone. Their details and debts are still here.",
                     style = MaterialTheme.typography.bodySmall, color = AppDesign.colors.warning
                 )
             }
@@ -153,9 +160,9 @@ private fun ContactList(s: ContactsUiState.Content, vm: ContactsViewModel, onOpe
 private fun ContactRow(s: ContactSummary, onClick: () -> Unit) {
     val c = s.contact
     AppCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SideOrBelow(Modifier.fillMaxWidth().padding(14.dp), side = { NetLabel(s.net) }) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatar(c.name)
-            Column(Modifier.weight(1f)) {
+            Column {
                 Text(c.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text(
                     buildString {
@@ -165,8 +172,7 @@ private fun ContactRow(s: ContactSummary, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            NetLabel(s.net)
-        }
+        } }
     }
 }
 
@@ -188,11 +194,11 @@ private fun Avatar(name: String) {
 private fun NetLabel(net: Double) {
     val c = AppDesign.colors
     when {
-        net > 0.005 -> Column(horizontalAlignment = Alignment.End) {
+        net > 0.005 -> Column {
             Text("Owes you", style = MaterialTheme.typography.labelSmall)
             Text(Money.format(net), color = c.income, fontWeight = FontWeight.Bold)
         }
-        net < -0.005 -> Column(horizontalAlignment = Alignment.End) {
+        net < -0.005 -> Column {
             Text("You owe", style = MaterialTheme.typography.labelSmall)
             Text(Money.format(abs(net)), color = c.expense, fontWeight = FontWeight.Bold)
         }
@@ -200,6 +206,7 @@ private fun NetLabel(net: Double) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ContactDetail(
     summary: ContactSummary, vm: ContactsViewModel,
@@ -217,18 +224,16 @@ private fun ContactDetail(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Avatar(c.name)
-                        Column(Modifier.weight(1f)) {
-                            Text(c.name, style = MaterialTheme.typography.titleLarge)
+                        Column {
+                            Text(c.name, style = if (LocalDensity.current.fontScale >= LARGE_TEXT) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
                             if (c.phone.isNotBlank()) Text(c.phone, style = MaterialTheme.typography.bodyMedium)
                             c.email?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
                         }
-                        NetLabel(summary.net)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    NetLabel(summary.net)
+                    AmountRow(Modifier.fillMaxWidth(), columns = 2) {
                         Stat("Total lent", summary.totalLent)
                         Stat("Total borrowed", summary.totalBorrowed)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Stat("Still owed to you", summary.receivable)
                         Stat("Still owed by you", summary.payable)
                     }
@@ -237,7 +242,7 @@ private fun ContactDetail(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(onClick = onAddDebt) { Text("Add debt") }
                 AppOutlinedButton(onClick = onEdit) { Text("Edit") }
                 AppOutlinedButton(onClick = { confirmDelete = true }) { Text("Delete") }
@@ -274,7 +279,7 @@ private fun ContactDetail(
             text = {
                 Text(
                     if (summary.debts.isEmpty()) "This person will be removed."
-                    else "Their ${summary.debts.size} debt(s) are kept in your Debts list under this name, " +
+                    else "Debts with them (${summary.debts.size}) are kept in your Debts list under this name, " +
                         "but are no longer grouped under a person. No amounts change."
                 )
             },
@@ -309,7 +314,7 @@ private fun DebtBlock(d: ContactDebt) {
                 Text(status, color = statusColor, fontWeight = FontWeight.SemiBold)
             }
             Text("${Money.format(d.amount)} on ${d.date.format(DATE)}")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            AmountRow(Modifier.fillMaxWidth(), columns = 2) {
                 Stat("Paid", d.paid)
                 Stat("Remaining", d.remaining)
             }

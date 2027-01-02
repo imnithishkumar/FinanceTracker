@@ -1,6 +1,11 @@
 // app/src/main/java/com/nerdants/financetracker/ui/habits/HabitsScreen.kt   (REPLACE the old Firestore HabitsScreen.kt)
 package com.nerdants.financetracker.ui.habits
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -189,7 +194,7 @@ private fun DashboardContent(data: DashboardData, vm: HabitsViewModel, header: @
         item {
             AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This week", style = MaterialTheme.typography.titleMedium)
+                    Text("Last 7 days", style = MaterialTheme.typography.titleMedium)
                     WeekChart(data.week, data.focusDate, vm::selectDate)
                     Text("Tap a bar to review or tick that day.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
@@ -201,9 +206,11 @@ private fun DashboardContent(data: DashboardData, vm: HabitsViewModel, header: @
             AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { vm.shiftMonth(-1) }) { Text("Previous") }
-                        Text(data.monthStart.format(DateTimeFormatter.ofPattern("MMMM yyyy")), style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = { vm.shiftMonth(1) }, enabled = data.monthStart.plusMonths(1).isBefore(data.today.plusDays(1))) { Text("Next") }
+                        IconButton(onClick = { vm.shiftMonth(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month") }
+                        Text(data.monthStart.format(DateTimeFormatter.ofPattern("MMMM yyyy")), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                        IconButton(onClick = { vm.shiftMonth(1) }, enabled = data.monthStart.plusMonths(1).isBefore(data.today.plusDays(1))) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month")
+                        }
                     }
                     MonthHeatmap(data.month, data.monthStart, vm::selectDate)
                 }

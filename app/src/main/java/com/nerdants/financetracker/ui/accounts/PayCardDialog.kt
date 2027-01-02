@@ -48,7 +48,7 @@ internal fun PayCardDialog(
                 AppTextField(
                     amount, { v -> if (v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1) amount = v },
                     singleLine = true, label = { Text("Amount paid") }, isError = submitted && parsed == null,
-                    supportingText = { if (submitted && parsed == null) Text("Enter an amount greater than 0") },
+                    supportingText = if (submitted && parsed == null) { { Text("Enter an amount greater than 0") } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth()
                 )
                 DropdownField("Paid from", from?.account?.name.orEmpty(), sources.map { it.account.name },

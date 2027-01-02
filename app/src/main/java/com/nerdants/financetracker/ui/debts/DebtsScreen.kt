@@ -32,6 +32,7 @@ import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
 import com.nerdants.financetracker.util.Validators
+import com.nerdants.financetracker.util.plural
 import com.nerdants.financetracker.util.toInputString
 import java.time.Instant
 import java.time.LocalDate
@@ -161,7 +162,7 @@ fun DebtsScreen(
                 Text(
                     buildString {
                         append("This removes the debt")
-                        if (d.payments.isNotEmpty()) append(" and its ${d.payments.size} repayment(s)")
+                        if (d.payments.isNotEmpty()) append(" and its ${plural(d.payments.size, "repayment")}")
                         append(".")
                         if (linked > 0) append(" The $linked linked account entr${if (linked == 1) "y" else "ies"} will be deleted and the account balances restored.")
                     }
@@ -183,6 +184,7 @@ private fun SummaryTile(label: String, value: Double, valueColor: androidx.compo
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DebtCard(
     d: DebtUi, accountName: String?,
@@ -208,7 +210,7 @@ internal fun DebtCard(
     val due = d.debt.dueDate.toLocalDate().format(DATE_FMT)
     val dueText = when {
         d.status == DebtStatus.SETTLED -> "Due $due"
-        d.daysToDue < 0 -> "Due $due · ${-d.daysToDue} day(s) overdue"
+        d.daysToDue < 0 -> "Due $due · ${plural(-d.daysToDue, "day")} overdue"
         d.daysToDue == 0L -> "Due today"
         d.daysToDue == 1L -> "Due tomorrow"
         else -> "Due $due · in ${d.daysToDue} days"
@@ -216,17 +218,16 @@ internal fun DebtCard(
 
     AppCard(Modifier.fillMaxWidth(), tint = if (overdue) cs.error else null) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            SideOrBelow(Modifier.fillMaxWidth(), side = { Text(dueSoon ?: d.status.label, color = statusColor, fontWeight = FontWeight.SemiBold) }) {
+                Column {
                     Text(d.debt.counterparty, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         if (borrowed) "You borrowed" else "You lent",
                         style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
                     )
                 }
-                Text(dueSoon ?: d.status.label, color = statusColor, fontWeight = FontWeight.SemiBold)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            AmountRow(Modifier.fillMaxWidth()) {
                 Stat("Total", d.debt.amount)
                 Stat("Paid", d.paid)
                 Stat(if (borrowed) "Left to pay" else "Left to receive", d.remaining)
@@ -251,10 +252,10 @@ internal fun DebtCard(
             if (d.debt.note.isNotBlank()) Text(d.debt.note, style = MaterialTheme.typography.bodySmall)
 
             if (d.status != DebtStatus.SETTLED) {
-                AppButton(onClick = onRepay) { Text(if (borrowed) "Record repayment" else "Record payment received") }
+                AppOutlinedButton(onClick = onRepay) { Text(if (borrowed) "Record repayment" else "Record payment received") }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onHistory) { Text("History (${d.payments.size})") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (d.payments.isNotEmpty()) TextButton(onClick = onHistory) { Text("History (${d.payments.size})") }
                 TextButton(onClick = onEdit) { Text("Edit") }
                 TextButton(onClick = onDelete) { Text("Delete") }
             }
@@ -300,6 +301,7 @@ private fun DateField(label: String, epochDay: Long, onChange: (Long) -> Unit, e
 private fun amountField(v: String) = v.length <= 14 && v.all { it.isDigit() || it == '.' } && v.count { it == '.' } <= 1
 
 /** Cash / Bank-or-Card selector shared by the debt and repayment dialogs. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SourcePicker(
     useAccount: Boolean, onUseAccount: (Boolean) -> Unit,
@@ -310,7 +312,7 @@ private fun SourcePicker(
     val selected = summaries.firstOrNull { it.account.id == accountId } ?: summaries.firstOrNull()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Source of funds", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AppFilterChip(selected = !useAccount, onClick = { onUseAccount(false) }, label = { Text("Cash") })
             AppFilterChip(selected = useAccount, onClick = { onUseAccount(true) }, label = { Text("Bank / Card") })
         }
@@ -342,6 +344,7 @@ private fun SourcePicker(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DebtDialog(
     existing: DebtUi?,
@@ -387,9 +390,10 @@ private fun DebtDialog(
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "New debt" else "Edit debt") },
+        fullHeight = true,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DebtType.entries.forEach { t ->
                         AppFilterChip(
                             selected = type == t,
@@ -408,19 +412,19 @@ private fun DebtDialog(
                     options = listOf("Not linked") + contacts.map { it.name },
                     onSelect = { n -> contactId = contacts.firstOrNull { it.name == n }?.id.orEmpty() },
                     onAddNew = { showNewContact = true },
-                    addNewLabel = "+ New contact…"
+                    addNewLabel = "+ New person…"
                 )
                 AppTextField(
                     value = effectiveName, onValueChange = { if (it.length <= 40) name = it }, singleLine = true,
                     readOnly = linked != null,
                     label = { Text(if (type == DebtType.BORROWED) "Borrowed from" else "Lent to") },
-                    isError = nameErr != null, supportingText = { nameErr?.let { Text(it) } },
+                    isError = nameErr != null, supportingText = nameErr?.let { { Text(it) } },
                     modifier = Modifier.fillMaxWidth()
                 )
                 AppTextField(
                     value = amount, onValueChange = { if (amountField(it)) amount = it }, singleLine = true,
                     label = { Text("Amount") }, isError = amountErr != null,
-                    supportingText = { amountErr?.let { Text(it) } },
+                    supportingText = amountErr?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -496,7 +500,7 @@ private fun RepaymentDialog(
                 AppTextField(
                     value = amount, onValueChange = { if (amountField(it)) amount = it }, singleLine = true,
                     label = { Text("Amount") }, isError = amountErr != null,
-                    supportingText = { amountErr?.let { Text(it) } },
+                    supportingText = amountErr?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -535,9 +539,10 @@ private fun HistoryDialog(
     var confirm by remember { mutableStateOf<DebtPayment?>(null) }
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Repayments · ${d.debt.counterparty}") },
+        title = { Text("Repayments") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(d.debt.counterparty, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Paid ${Money.format(d.paid)} of ${Money.format(d.debt.amount)} · left ${Money.format(d.remaining)}",
                     fontWeight = FontWeight.Medium

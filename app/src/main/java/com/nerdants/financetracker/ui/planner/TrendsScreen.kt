@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +29,7 @@ import com.nerdants.financetracker.domain.finance.CategoryPoint
 import com.nerdants.financetracker.domain.finance.MonthTotal
 import com.nerdants.financetracker.domain.finance.Trends
 import com.nerdants.financetracker.ui.components.DropdownField
+import com.nerdants.financetracker.ui.components.LARGE_TEXT
 import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.ui.main.MainViewModel
 import com.nerdants.financetracker.util.Money
@@ -39,6 +41,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Month-over-month income vs expense bars and a trend line for one category. Drawn with Canvas: no chart library. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrendsScreen(vm: MainViewModel) {
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -54,7 +57,7 @@ fun TrendsScreen(vm: MainViewModel) {
 
     LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(3, 6, 12).forEach { m ->
                     AppFilterChip(selected = months == m, onClick = { months = m }, label = { Text("$m months") })
                 }
@@ -68,10 +71,10 @@ fun TrendsScreen(vm: MainViewModel) {
             AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Average per active month", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    AmountRow(Modifier.fillMaxWidth()) {
                         Column { Text("Income", style = MaterialTheme.typography.labelMedium); Text(Money.formatWhole(summary.avgIncome), color = c.income, fontWeight = FontWeight.Bold) }
                         Column { Text("Spending", style = MaterialTheme.typography.labelMedium); Text(Money.formatWhole(summary.avgExpense), color = c.expense, fontWeight = FontWeight.Bold) }
-                        Column(horizontalAlignment = Alignment.End) {
+                        Column {
                             Text("This month vs last", style = MaterialTheme.typography.labelMedium)
                             val pct = summary.expenseChangePct
                             Text(
@@ -114,7 +117,14 @@ fun TrendsScreen(vm: MainViewModel) {
         item { Text("Month by month", style = MaterialTheme.typography.titleMedium) }
         items(totals.reversed(), key = { it.month.toString() }) { m ->
             AppCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (LocalDensity.current.fontScale >= LARGE_TEXT) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(m.month.label(long = true), fontWeight = FontWeight.SemiBold)
+                    AmountRow(Modifier.fillMaxWidth()) {
+                        Text("+" + Money.formatWhole(m.income), color = c.income)
+                        Text("−" + Money.formatWhole(m.expense), color = c.expense)
+                        Text(Money.formatWhole(m.net), color = if (m.net < 0) c.expense else MaterialTheme.colorScheme.onSurface)
+                    }
+                } else Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(m.month.label(long = true), Modifier.weight(1.2f), fontWeight = FontWeight.SemiBold)
                     Text("+" + Money.formatWhole(m.income), Modifier.weight(1f), color = c.income, textAlign = TextAlign.End, fontSize = 13.sp)
                     Text("−" + Money.formatWhole(m.expense), Modifier.weight(1f), color = c.expense, textAlign = TextAlign.End, fontSize = 13.sp)
@@ -128,6 +138,11 @@ fun TrendsScreen(vm: MainViewModel) {
 
 private fun YearMonth.label(long: Boolean = false): String =
     if (long) format(DateTimeFormatter.ofPattern("MMM yyyy")) else month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+
+/** A whole year of month names fits under a chart only as single letters when the text is large. */
+@Composable
+private fun axisLabel(m: YearMonth, count: Int): String =
+    m.label().let { if (count > 6 && LocalDensity.current.fontScale > 1.15f) it.take(1) else it }
 
 @Composable
 private fun LegendDot(color: Color, label: String) {
@@ -159,7 +174,7 @@ private fun MonthlyBars(data: List<MonthTotal>, income: Color, expense: Color, g
             }
         }
         Row(Modifier.fillMaxWidth()) {
-            data.forEach { Text(it.month.label(), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) }
+            data.forEach { Text(axisLabel(it.month, data.size), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) }
         }
         Text("Tallest bar: ${Money.formatWhole(max)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -183,7 +198,7 @@ private fun CategoryLine(category: String, points: List<CategoryPoint>, color: C
             points.forEachIndexed { i, p -> drawCircle(color, 5.dp.toPx(), Offset(x(i), y(p.amount))) }
         }
         Row(Modifier.fillMaxWidth()) {
-            points.forEach { Text(it.month.label(), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) }
+            points.forEach { Text(axisLabel(it.month, points.size), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) }
         }
         val last = points.lastOrNull()
         val prev = points.getOrNull(points.size - 2)

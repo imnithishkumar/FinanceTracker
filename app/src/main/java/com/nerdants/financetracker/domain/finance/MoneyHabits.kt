@@ -24,7 +24,7 @@ object MoneyHabits {
         rows.filter { !it.automatic }.map { it.date }.toSet() + noSpendMarks
 
     fun noSpendDays(rows: List<TxRow>, noSpendMarks: Set<LocalDate>): Set<LocalDate> {
-        val spendDays = rows.filter { it.isExpense && !it.automatic }.map { it.date }.toSet()
+        val spendDays = rows.filter { it.isSpending && !it.automatic }.map { it.date }.toSet()
         return noSpendMarks - spendDays
     }
 

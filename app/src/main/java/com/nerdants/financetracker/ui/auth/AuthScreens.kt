@@ -98,14 +98,14 @@ private fun AuthForm(
             AppTextField(
                 value = email, onValueChange = { email = it }, singleLine = true,
                 label = { Text("Email") }, isError = emailErr != null,
-                supportingText = { emailErr?.let { Text(it) } },
+                supportingText = emailErr?.let { { Text(it) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth()
             )
             AppTextField(
                 value = password, onValueChange = { password = it }, singleLine = true,
                 label = { Text("Password") }, isError = pwErr != null,
-                supportingText = { pwErr?.let { Text(it) } },
+                supportingText = pwErr?.let { { Text(it) } },
                 visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = { TextButton(onClick = { showPw = !showPw }) { Text(if (showPw) "Hide" else "Show") } },
@@ -115,7 +115,7 @@ private fun AuthForm(
                 AppTextField(
                     value = confirm, onValueChange = { confirm = it }, singleLine = true,
                     label = { Text("Confirm password") }, isError = confirmErr != null,
-                    supportingText = { confirmErr?.let { Text(it) } },
+                    supportingText = confirmErr?.let { { Text(it) } },
                     visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth()

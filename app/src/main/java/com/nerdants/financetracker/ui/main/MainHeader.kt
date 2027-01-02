@@ -124,8 +124,8 @@ internal fun ExportDialog(period: String, count: Int, onShare: () -> Unit, onSav
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(period, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (count == 0) "There are no entries in this period. Choose another period on the Dashboard."
-                    else "$count entr${if (count == 1) "y" else "ies"} as a CSV file. To change the period, use the Dashboard."
+                    if (count == 0) "There are no entries in this period. Choose another period on Home."
+                    else "$count entr${if (count == 1) "y" else "ies"} as a CSV file. To change the period, go to Home."
                 )
                 AppButton(onClick = onShare, enabled = count > 0, modifier = Modifier.fillMaxWidth()) { Text("Share CSV") }
                 AppOutlinedButton(onClick = onSave, enabled = count > 0, modifier = Modifier.fillMaxWidth()) { Text("Save to Downloads") }

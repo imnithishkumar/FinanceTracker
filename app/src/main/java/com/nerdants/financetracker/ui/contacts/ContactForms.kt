@@ -105,7 +105,7 @@ fun ContactFormDialog(
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "New contact" else "Edit contact") },
+        title = { Text(if (initial == null) "New person" else "Edit person") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppOutlinedButton(onClick = { hint = null; startFlow = true }) { Text("Import from phone contacts") }
@@ -113,18 +113,18 @@ fun ContactFormDialog(
                 AppTextField(
                     value = name, onValueChange = { if (it.length <= 40) name = it; errors = errors.copy(name = null) },
                     singleLine = true, label = { Text("Name") }, isError = errors.name != null,
-                    supportingText = { errors.name?.let { Text(it) } }, modifier = Modifier.fillMaxWidth()
+                    supportingText = errors.name?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth()
                 )
                 AppTextField(
                     value = phone, onValueChange = { if (it.length <= 20) phone = it; errors = errors.copy(phone = null); duplicate = null },
                     singleLine = true, label = { Text("Phone (optional)") }, isError = errors.phone != null,
-                    supportingText = { errors.phone?.let { Text(it) } },
+                    supportingText = errors.phone?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth()
                 )
                 AppTextField(
                     value = email, onValueChange = { if (it.length <= 60) email = it; errors = errors.copy(email = null) },
                     singleLine = true, label = { Text("Email (optional)") }, isError = errors.email != null,
-                    supportingText = { errors.email?.let { Text(it) } },
+                    supportingText = errors.email?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth()
                 )
                 duplicate?.let { d ->

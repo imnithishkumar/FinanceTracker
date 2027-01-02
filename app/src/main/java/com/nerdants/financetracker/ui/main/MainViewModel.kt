@@ -102,7 +102,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val rangeTotals: StateFlow<Totals> = rangeTx.map { Totals.of(it) }.share(Totals())
 
     val breakdown: StateFlow<List<CategorySpend>> = rangeTx.map { list ->
-        list.filter { it.isExpense }
+        list.filter { it.isSpending }
             .groupBy { it.category }
             .map { (cat, items) -> CategorySpend(cat, items.sumOf { it.amount }) }
             .sortedByDescending { it.amount }
@@ -112,7 +112,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val budgetStatuses: StateFlow<List<BudgetStatus>> = combine(transactions, budgets) { tx, budgets ->
         val thisMonth = YearMonth.now()
         val monthExpenses = tx.filter {
-            it.isExpense && YearMonth.from(it.date.toCalendarDate()) == thisMonth
+            it.isSpending && YearMonth.from(it.date.toCalendarDate()) == thisMonth
         }
         budgets.map { b ->
             val overall = b.category.isBlank()

@@ -4,6 +4,7 @@ package com.nerdants.financetracker.ui.design
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,8 +24,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -158,7 +166,7 @@ fun AppFilterChip(
 fun AppTextField(
     value: String,
     onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     readOnly: Boolean = false,
     label: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
@@ -221,9 +229,24 @@ private fun BlurBehindDialog() {
     }
 }
 
+/** The content fades out at an edge behind which there is more to scroll to. */
+private fun Modifier.fadeWhereMore(scroll: ScrollState): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val h = 36.dp.toPx()
+        if (scroll.canScrollForward) drawRect(
+            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - h, size.height),
+            Offset(0f, size.height - h), Size(size.width, h), blendMode = BlendMode.DstIn
+        )
+        if (scroll.canScrollBackward) drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, h), Offset.Zero, Size(size.width, h), blendMode = BlendMode.DstIn
+        )
+    }
+
 /**
  * Replacement for Material `AlertDialog` (same parameter names). A dialog with a Cancel button closes only through its
  * buttons or Back: a stray tap outside must not throw away a half-filled form.
+ * [fullHeight]: for long forms. The panel uses the whole screen, so most fields are in view at once.
  */
 @Composable
 fun AppAlertDialog(
@@ -232,13 +255,16 @@ fun AppAlertDialog(
     modifier: Modifier = Modifier,
     dismissButton: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
+    fullHeight: Boolean = false,
     text: (@Composable () -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = dismissButton == null)) {
         BlurBehindDialog()
         // Never taller than most of the screen: a long list scrolls and the buttons stay in view.
         val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.85f).dp
-        AppPanel(modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(max = maxHeight)) {
+        val size = if (fullHeight) Modifier.safeDrawingPadding().padding(8.dp).widthIn(max = 560.dp).fillMaxSize()
+            else Modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(max = maxHeight)
+        AppPanel(modifier.then(size)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.padding(24.dp)) {
                     title?.let {
@@ -247,9 +273,10 @@ fun AppAlertDialog(
                     }
                     text?.let {
                         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                            Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { it() }
+                            val scroll = rememberScrollState()
+                            Box(Modifier.weight(1f, fill = fullHeight).fadeWhereMore(scroll).verticalScroll(scroll)) { it() }
                         }
-                        Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(if (fullHeight) 12.dp else 24.dp))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         dismissButton?.let { it(); Spacer(Modifier.width(8.dp)) }

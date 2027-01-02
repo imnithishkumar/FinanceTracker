@@ -1,6 +1,7 @@
 // app/src/main/java/com/nerdants/financetracker/ui/main/PalettePicker.kt
 package com.nerdants.financetracker.ui.main
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -31,12 +32,13 @@ private const val PER_ROW = 4
 @Composable
 internal fun PalettePicker(selected: AppPalette, onSelect: (AppPalette) -> Unit) {
     val dark = AppDesign.colors.isDark
+    val perRow = if (LocalDensity.current.fontScale > 1.15f) 2 else PER_ROW        // the names stay whole words
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Colour", style = MaterialTheme.typography.labelLarge)
-        AppPalette.entries.chunked(PER_ROW).forEach { row ->
+        AppPalette.entries.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { p -> Swatch(p, p == selected, dark, Modifier.weight(1f)) { onSelect(p) } }
-                repeat(PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Text(selected.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

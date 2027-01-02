@@ -16,22 +16,22 @@ data class TrendSummary(
     val expenseChangePct: Double?
 )
 
-/** Only INCOME / EXPENSE count. Debt movements, like everywhere else in the app, are not income or spending. */
+/** Only real income and spending count. Debt movements and savings goals, like everywhere else in the app, are neither. */
 object Trends {
     fun monthlyTotals(rows: List<TxRow>, endMonth: YearMonth, months: Int): List<MonthTotal> {
         require(months in 1..60)
-        val byMonth = rows.filter { it.isIncome || it.isExpense }.groupBy { YearMonth.from(it.date) }
+        val byMonth = rows.filter { it.isEarning || it.isSpending }.groupBy { YearMonth.from(it.date) }
         return (months - 1 downTo 0).map { back ->
             val m = endMonth.minusMonths(back.toLong())
             val list = byMonth[m].orEmpty()
-            MonthTotal(m, list.filter { it.isIncome }.sumOf { it.amount }, list.filter { it.isExpense }.sumOf { it.amount })
+            MonthTotal(m, list.filter { it.isEarning }.sumOf { it.amount }, list.filter { it.isSpending }.sumOf { it.amount })
         }
     }
 
     /** Monthly spending in one category (case-insensitive), zero-filled. */
     fun categoryTrend(rows: List<TxRow>, category: String, endMonth: YearMonth, months: Int): List<CategoryPoint> {
         require(months in 1..60)
-        val list = rows.filter { it.isExpense && it.category.equals(category, ignoreCase = true) }
+        val list = rows.filter { it.isSpending && it.category.equals(category, ignoreCase = true) }
         val by = list.groupBy { YearMonth.from(it.date) }
         return (months - 1 downTo 0).map { back ->
             val m = endMonth.minusMonths(back.toLong())
@@ -42,7 +42,7 @@ object Trends {
     /** Biggest spending categories over the window (display name taken from the first spelling seen). */
     fun topCategories(rows: List<TxRow>, endMonth: YearMonth, months: Int, n: Int): List<String> {
         val start = endMonth.minusMonths((months - 1).toLong())
-        return rows.filter { it.isExpense && YearMonth.from(it.date) >= start && YearMonth.from(it.date) <= endMonth }
+        return rows.filter { it.isSpending && YearMonth.from(it.date) >= start && YearMonth.from(it.date) <= endMonth }
             .groupBy { it.category.lowercase() }
             .map { (_, v) -> v.first().category to v.sumOf { it.amount } }
             .sortedByDescending { it.second }

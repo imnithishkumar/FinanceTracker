@@ -1,6 +1,8 @@
 // app/src/main/java/com/nerdants/financetracker/ui/habits/HabitEditorDialog.kt   (NEW)
 package com.nerdants.financetracker.ui.habits
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +52,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HabitEditorDialog(
     initial: Habit?,
@@ -73,12 +76,13 @@ fun HabitEditorDialog(
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "New habit" else "Edit habit") },
+        fullHeight = true,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppTextField(
                     value = name, onValueChange = { if (it.length <= 40) name = it; nameError = null },
                     singleLine = true, label = { Text("Name") }, isError = nameError != null,
-                    supportingText = { nameError?.let { Text(it) } }
+                    supportingText = nameError?.let { { Text(it) } }
                 )
 
                 Text("Icon", style = MaterialTheme.typography.labelLarge)
@@ -96,20 +100,20 @@ fun HabitEditorDialog(
                     }
                 }
 
-                Text("Color", style = MaterialTheme.typography.labelLarge)
+                Text("Colour", style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HabitStyle.colors.forEach { c ->
                         Box(
                             Modifier.size(36.dp).clip(CircleShape).background(Color(c))
                                 .then(if (c == color) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
                                 .clickable { color = c }
-                                .semantics { contentDescription = "Color" + if (c == color) ", selected" else "" }
+                                .semantics { contentDescription = "Colour" + if (c == color) ", selected" else "" }
                         )
                     }
                 }
 
                 Text("How often", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppFilterChip(type == FrequencyType.DAILY, { type = FrequencyType.DAILY; scheduleError = null }, { Text("Daily") })
                     AppFilterChip(type == FrequencyType.WEEKLY, { type = FrequencyType.WEEKLY; scheduleError = null }, { Text("Weekly") })
                     AppFilterChip(type == FrequencyType.CUSTOM_DAYS, { type = FrequencyType.CUSTOM_DAYS; scheduleError = null }, { Text("Custom days") })
