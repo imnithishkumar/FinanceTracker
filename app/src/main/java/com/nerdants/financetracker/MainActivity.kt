@@ -34,6 +34,12 @@ class MainActivity : FragmentActivity() {
         if (curtain == null) showApp(root, null) else root.post { showApp(root, curtain) }
     }
 
+    /** Leaving the app may be followed by closing it, so what still waits is handed to Android. */
+    override fun onStop() {
+        super.onStop()
+        (application as FinanceApp).uploadLater()
+    }
+
     private fun showApp(root: FrameLayout, curtain: LaunchCurtain?) {
         if (isDestroyed) return
         val app = ComposeView(this)

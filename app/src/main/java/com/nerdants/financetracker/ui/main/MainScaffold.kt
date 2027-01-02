@@ -6,6 +6,7 @@ package com.nerdants.financetracker.ui.main
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +47,8 @@ import com.nerdants.financetracker.data.model.isDebtLinked
 import com.nerdants.financetracker.data.model.isTransfer
 import com.nerdants.financetracker.ui.accounts.PayCardDialog
 import com.nerdants.financetracker.ui.capture.CaptureScreen
+import com.nerdants.financetracker.data.sync.SyncNote
+import com.nerdants.financetracker.data.sync.syncNotes
 import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.util.LoadState
 import com.nerdants.financetracker.Features
@@ -72,6 +75,8 @@ import com.nerdants.financetracker.work.ReminderPrefs
 import androidx.fragment.app.FragmentActivity
 import com.nerdants.financetracker.ui.theme.LocalThemeController
 import com.nerdants.financetracker.ui.theme.ThemeMode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collectLatest
 
 private const val TAB_DASHBOARD = 0
 private const val TAB_ADD = 1
@@ -86,7 +91,8 @@ private val TABS = listOf(
 @Composable
 fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     val ctx = LocalContext.current
-    val container = (ctx.applicationContext as FinanceApp).container
+    val app = ctx.applicationContext as FinanceApp
+    val container = app.container
     val habitsVm: HabitsViewModel = viewModel(factory = habitsViewModelFactory(container))
     val contactsVm: ContactsViewModel = viewModel(factory = contactsViewModelFactory(container, vm.debtItems))
     val planner: PlannerViewModel = viewModel(factory = plannerViewModelFactory(vm))
@@ -104,6 +110,16 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     val load by vm.loadState.collectAsStateWithLifecycle()
     val launchReady = LocalLaunchReady.current
     LaunchedEffect(load) { if (load != LoadState.LOADING) launchReady() }
+    val waiting by app.pendingChanges.waiting.collectAsStateWithLifecycle()
+    val syncNote by remember { syncNotes(app.network.online, app.pendingChanges.waiting) }.collectAsStateWithLifecycle(SyncNote.None)
+    LaunchedEffect(Unit) {
+        app.pendingChanges.resume()                        // the count of whoever signed in
+        app.network.online.collectLatest { online ->       // people move to the account at the first chance
+            if (online) try { container.movePeopleToCloud() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.w("People", "Not copied to the account yet", e) }
+        }
+    }
     val deletedBudget by vm.deletedBudget.collectAsStateWithLifecycle()
 
     // Back goes to the Dashboard first and only then leaves the app. Screens with their own Back step (People) win over this.
@@ -135,15 +151,18 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     CompositionLocalProvider(LocalGlassBackdrop provides backdrop) { Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            MainHeader(balance = if (tab == TAB_HABITS) null else totalBalance, load = load) {
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
-                    MainMenu(
-                        expanded = menu, onDismiss = { menu = false },
-                        onSettings = { showSettings = true }, onExport = { showExport = true },
-                        onReport = { vm.sendMonthlyReport() }, onSignOut = { confirmSignOut = true }
-                    )
+            Column {
+                MainHeader(balance = if (tab == TAB_HABITS) null else totalBalance, load = load) {
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
+                        MainMenu(
+                            expanded = menu, onDismiss = { menu = false },
+                            onSettings = { showSettings = true }, onExport = { showExport = true },
+                            onReport = { vm.sendMonthlyReport() }, onSignOut = { confirmSignOut = true }
+                        )
+                    }
                 }
+                SyncLine(syncNote)
             }
         },
         bottomBar = {
@@ -212,7 +231,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
             onDismiss = { showExport = false }
         )
     }
-    if (confirmSignOut) SignOutDialog(onDismiss = { confirmSignOut = false }, onConfirm = { confirmSignOut = false; onSignOut() })
+    if (confirmSignOut) SignOutDialog(waiting, onDismiss = { confirmSignOut = false }, onConfirm = { confirmSignOut = false; onSignOut() })
 }
 
 /** A floating pill of refracting glass. Labels stay on one line: they grow only a little with the phone's text size. */

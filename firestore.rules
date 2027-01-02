@@ -65,6 +65,16 @@ service cloud.firestore {
         && (!('days' in d) || (d.days is list && d.days.size() <= 10000));
     }
 
+    // People for the Debts tab. The link to a phone's own contact list is never stored here.
+    function validPerson(d) {
+      return d.keys().hasOnly(['name', 'phone', 'email', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['name', 'phone', 'email', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+        && d.phone is string && d.phone.size() <= 20
+        && d.email is string && d.email.size() <= 120
+        && d.createdAt is int && d.updatedAt is int;
+    }
+
     function validHabitLog(d) {
       return d.keys().hasOnly(['habitId', 'date'])
         && d.habitId is string && d.habitId.size() > 0 && d.habitId.size() <= 40
@@ -152,6 +162,10 @@ service cloud.firestore {
     match /users/{uid}/habitList/{id} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && validHabitEntry(request.resource.data);
+    }
+    match /users/{uid}/people/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validPerson(request.resource.data);
     }
     match /users/{uid}/habitLogs/{id} {
       allow read, delete: if isOwner(uid);

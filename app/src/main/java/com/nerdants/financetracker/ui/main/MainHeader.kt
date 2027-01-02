@@ -1,15 +1,27 @@
 // app/src/main/java/com/nerdants/financetracker/ui/main/MainHeader.kt
 package com.nerdants.financetracker.ui.main
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nerdants.financetracker.data.sync.SyncNote
 import com.nerdants.financetracker.ui.design.*
 import com.nerdants.financetracker.util.LoadState
 import com.nerdants.financetracker.util.Money
@@ -42,6 +54,28 @@ internal fun MainHeader(balance: Double?, load: LoadState, actions: @Composable 
     }
 }
 
+/** One quiet line under the balance, only while something is worth knowing. Screen readers hear it when it changes. */
+@Composable
+internal fun SyncLine(note: SyncNote) {
+    var last by remember { mutableStateOf(note) }                    // keeps the words while the line folds away
+    if (note != SyncNote.None) last = note
+    AnimatedVisibility(note != SyncNote.None) {
+        val c = AppDesign.colors
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).glass(RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when (last) {
+                is SyncNote.Uploading -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                SyncNote.Saved -> Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = c.income)
+                else -> Box(Modifier.size(10.dp).background(c.warning, CircleShape))
+            }
+            Text(last.text, style = MaterialTheme.typography.bodyMedium, color = c.text)
+        }
+    }
+}
+
 /** Shown instead of a money screen until its data has arrived. */
 @Composable
 internal fun LoadGate(load: LoadState, onRetry: () -> Unit, content: @Composable () -> Unit) {
@@ -59,13 +93,23 @@ internal fun LoadGate(load: LoadState, onRetry: () -> Unit, content: @Composable
     }
 }
 
+/** [waiting]: changes that are not in the account yet. Firestore keeps them for this user, so signing in again sends them. */
 @Composable
-internal fun SignOutDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun SignOutDialog(waiting: Int = 0, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sign out?") },
-        text = { Text("You'll need your email and password to sign in again.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Sign out") } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (waiting > 0) Text(
+                    "${SyncNote.changes(waiting)} not uploaded yet. Connect to the internet first if you can. Otherwise they stay on this phone " +
+                        "and upload after you sign in here again. Uninstalling the app or clearing its data would lose them.",
+                    color = AppDesign.colors.warning
+                )
+                Text("You'll need your email and password to sign in again.")
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(if (waiting > 0) "Sign out anyway" else "Sign out") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

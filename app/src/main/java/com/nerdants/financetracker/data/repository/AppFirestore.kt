@@ -1,6 +1,7 @@
 // app/src/main/java/com/nerdants/financetracker/data/repository/AppFirestore.kt
 package com.nerdants.financetracker.data.repository
 
+import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
@@ -15,4 +16,13 @@ val appFirestore: FirebaseFirestore by lazy {
             .setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
             .build()
     }
+}
+
+/** Told about every change right after it was queued on this phone (see PendingChanges). Set once in FinanceApp. */
+@Volatile var onChangeQueued: () -> Unit = {}
+
+/** For writes nobody waits for: they are safe on this phone at once and reach the server when there is a connection. */
+internal fun Task<Void>.queued(onError: (Throwable) -> Unit) {
+    addOnFailureListener(onError)
+    onChangeQueued()
 }
