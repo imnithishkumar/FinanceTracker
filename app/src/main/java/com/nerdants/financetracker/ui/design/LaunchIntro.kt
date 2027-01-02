@@ -43,8 +43,8 @@ import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.sin
 
-private const val LENGTH = 950f          // ms
-private val Open = CubicBezierEasing(0.6f, 0f, 0.2f, 1f)
+private const val LENGTH = 1100f          // ms
+private val Open = CubicBezierEasing(0.5f, 0f, 0.35f, 1f)
 
 /**
  * Once per start of the app: takes over from the splash screen with the same picture, lets the T hop, then opens the app
