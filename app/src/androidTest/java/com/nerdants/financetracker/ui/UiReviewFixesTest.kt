@@ -69,8 +69,8 @@ class UiReviewFixesTest {
     }
 
     @Test fun aLongNameMovesTheAmountBelowInsteadOfSplitting() {
-        show(2f) { SideOrBelow(side = { Text("₹10,000") }) { Text("Venkata Subramanian") } }
-        assertTrue(box("₹10,000").top >= box("Venkata Subramanian").bottom)
+        show(2f) { SideOrBelow(side = { Text("₹10,000") }) { Text("Venkatasubramanian") } }
+        assertTrue(box("₹10,000").top >= box("Venkatasubramanian").bottom)
     }
 
     @Test fun aCardOverItsLimitSaysSo() {
