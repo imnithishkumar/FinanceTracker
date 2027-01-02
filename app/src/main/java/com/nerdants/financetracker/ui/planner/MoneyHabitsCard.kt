@@ -48,13 +48,7 @@ fun MoneyHabitsCard(vm: MainViewModel, planner: PlannerViewModel) {
 
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Money habits", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "Logging ${stats.loggingCurrent}d · No-spend ${stats.noSpendCurrent}d  " + if (expanded) "▲" else "▼",
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
+            MoneyHabitsHeading("Logging ${stats.loggingCurrent}d · No-spend ${stats.noSpendCurrent}d  " + if (expanded) "▲" else "▼") { expanded = !expanded }
             if (expanded) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     StreakBox("Logging streak", stats.loggingCurrent, stats.loggingLongest)
@@ -84,6 +78,16 @@ fun MoneyHabitsCard(vm: MainViewModel, planner: PlannerViewModel) {
                 ) { Text(if (markedToday) "Undo \"no spend today\"" else "I spent nothing today") }
             }
         }
+    }
+}
+
+/** The summary moves below the title when both do not fit on one line. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MoneyHabitsHeading(summary: String, onClick: () -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Money habits", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(summary, style = MaterialTheme.typography.labelMedium)
     }
 }
 

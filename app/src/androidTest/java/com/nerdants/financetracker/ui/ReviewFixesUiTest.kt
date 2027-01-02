@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -53,6 +54,7 @@ import com.nerdants.financetracker.ui.debts.DebtCard
 import com.nerdants.financetracker.ui.habits.HabitsScreen
 import com.nerdants.financetracker.ui.habits.HabitsViewModel
 import com.nerdants.financetracker.ui.main.MainBottomBar
+import com.nerdants.financetracker.ui.planner.MoneyHabitsHeading
 import com.nerdants.financetracker.ui.planner.RepeatPicker
 import com.nerdants.financetracker.ui.theme.FinanceTheme
 import com.nerdants.financetracker.ui.theme.ThemeController
@@ -154,6 +156,12 @@ class ReviewFixesUiTest {
         assertEquals(oneLine, rule.onNodeWithText("Accounts").fetchSemanticsNode().size.height)
         rule.onNodeWithText("Habits").performClick()
         assertEquals(4, tab)
+    }
+
+    @Test fun theMoneyHabitsHeadingIsNotSqueezed() {
+        show(2f) { Box(Modifier.width(320.dp)) { MoneyHabitsHeading("Logging 3d · No-spend 0d  ▲") {} } }
+        val size = rule.onNodeWithText("Money habits", useUnmergedTree = true).fetchSemanticsNode().size
+        assertTrue("one line, not a column of letters: $size", size.width > size.height)
     }
 
     @Test fun habitsStayReachableUnderATallHeader() {
