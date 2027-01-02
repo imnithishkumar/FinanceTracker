@@ -82,8 +82,8 @@ internal fun LaunchIntro(curtain: LaunchCurtain? = null, onOpen: () -> Unit = {}
             var covered = curtain != null
             while (reveal < 1f) {
                 val now = withFrameMillis { it }
-                // Real time, so a slow phone shows fewer pictures instead of a longer ending. Only the very first step is kept small.
-                val step = (now - last).coerceIn(0, if (reveal == 0f) 40 else 600).toFloat()
+                // Real time, so the ending is not stretched on a slow phone. Only a very slow one gets a longer step cut, to show at least a dozen pictures.
+                val step = (now - last).coerceIn(0, if (reveal == 0f) 40 else 160).toFloat()
                 last = now
                 if (hop == 0f) {
                     val shown = if (covered) curtain!!.time * 1000 else clock + step

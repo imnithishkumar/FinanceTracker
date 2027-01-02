@@ -17,7 +17,7 @@ import com.nerdants.financetracker.R
 import kotlin.concurrent.thread
 
 private const val FRAME = 33L            // ms: 30 pictures a second are plenty for slow colours and leave time for loading
-private const val SHARE = 2              // drawn at half the resolution: colours are soft and the logo is grainy anyway
+private const val SHARE = 3              // drawn at a third of the resolution: colours are soft and the logo is grainy anyway
 
 /**
  * The first thing on screen: flowing colour that keeps moving while the app is still loading. Building the screens keeps the
@@ -63,8 +63,8 @@ internal class LaunchCurtain(context: Context, base: Int, val accent: Int) : Fra
             while (drawing === me) {
                 val from = SystemClock.uptimeMillis()
                 if (!paint(holder)) break
-                val spent = SystemClock.uptimeMillis() - from       // a slow phone rests as long as it draws: loading comes first
-                try { Thread.sleep(maxOf(FRAME - spent, spent, 4)) } catch (_: InterruptedException) { break }
+                val spent = SystemClock.uptimeMillis() - from       // a slow phone rests twice as long as it draws: loading comes first
+                try { Thread.sleep(maxOf(FRAME - spent, spent * 2, 4)) } catch (_: InterruptedException) { break }
             }
         }
     }
