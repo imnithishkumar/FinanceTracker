@@ -74,6 +74,8 @@ private fun AuthForm(
     val pwErr = if (submitted) Validators.passwordError(password) else null
     val confirmErr = if (submitted && askConfirm) Validators.confirmError(password, confirm) else null
 
+    val launchReady = LocalLaunchReady.current
+    LaunchedEffect(Unit) { launchReady() }
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) {
         Column(
             Modifier.systemBarsPadding().imePadding().verticalScroll(rememberScrollState())

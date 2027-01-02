@@ -101,6 +101,8 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     var billPayment by remember { mutableStateOf<Transaction?>(null) }
     var confirmSignOut by remember { mutableStateOf(false) }
     val load by vm.loadState.collectAsStateWithLifecycle()
+    val launchReady = LocalLaunchReady.current
+    LaunchedEffect(load) { if (load != LoadState.LOADING) launchReady() }
     val deletedBudget by vm.deletedBudget.collectAsStateWithLifecycle()
 
     // Back goes to the Dashboard first and only then leaves the app. Screens with their own Back step (People) win over this.

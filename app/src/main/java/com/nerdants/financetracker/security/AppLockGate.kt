@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nerdants.financetracker.ui.design.AppButton
 import com.nerdants.financetracker.ui.design.AppLogo
+import com.nerdants.financetracker.ui.design.LocalLaunchReady
 import com.nerdants.financetracker.ui.design.appLights
 
 /** The lock state must be shared by the gate (MainActivity) and the settings screen: both use the ACTIVITY as owner. */
@@ -74,6 +75,8 @@ fun AppLockGate(content: @Composable () -> Unit) {
     }
     LaunchedEffect(locked, available) { if (locked && available) ask() }
 
+    val launchReady = LocalLaunchReady.current
+    LaunchedEffect(locked) { if (locked) launchReady() }       // nothing to wait for: the lock screen is what opens
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics { } else Modifier)) { content() }
         if (locked) {
