@@ -168,7 +168,7 @@ private fun RuleDialog(existing: RecurringRule?, vm: MainViewModel, onDismiss: (
     var amount by remember { mutableStateOf(existing?.amount?.toInputString().orEmpty()) }
     var income by remember { mutableStateOf(existing?.type == TxType.INCOME.name) }
     var category by remember { mutableStateOf(existing?.category.orEmpty()) }
-    var accountId by remember { mutableStateOf(existing?.accountId?.ifBlank { DEFAULT_ACCOUNT_ID } ?: DEFAULT_ACCOUNT_ID) }
+    var accountId by remember { mutableStateOf(existing?.accountId?.ifBlank { DEFAULT_ACCOUNT_ID } ?: vm.startAccountId.value) }
     var spec by remember { mutableStateOf(existing?.toSpec() ?: RecurringSpec(LocalDate.now(), Frequency.MONTHLY)) }
     val frequency = spec.frequency; val start = spec.start; val end = spec.end
     val noDay = frequency == Frequency.CUSTOM_DAYS && spec.daysMask == 0

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -207,7 +208,9 @@ fun AppAlertDialog(
     text: (@Composable () -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = dismissButton == null)) {
-        AppPanel(modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp)) {
+        // Never taller than most of the screen: a long list scrolls and the buttons stay in view.
+        val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.85f).dp
+        AppPanel(modifier.fillMaxWidth(0.92f).widthIn(max = 420.dp).heightIn(max = maxHeight)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.padding(24.dp)) {
                     title?.let {

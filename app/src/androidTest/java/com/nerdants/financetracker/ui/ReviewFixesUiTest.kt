@@ -119,6 +119,14 @@ class ReviewFixesUiTest {
         assertEquals("Food" to "Other", deleted)
     }
 
+    @Test fun aLongListKeepsItsButtonsInView() {
+        var done = 0
+        show { ManageCategoriesDialog(List(40) { "Category $it" } + "Other", { 0 }, {}, { _, _ -> }, { _, _ -> }, { done++ }) }
+        rule.onNodeWithText("Add new").assertIsDisplayed()
+        rule.onNodeWithText("Done").assertIsDisplayed().performClick()
+        assertEquals(1, done)
+    }
+
     // ---- recurring
     @Test fun marketDaysAndWeekdaysCanBeChosen() {
         var spec by mutableStateOf(RecurringSpec(LocalDate.of(2027, 1, 4), Frequency.CUSTOM_DAYS))
