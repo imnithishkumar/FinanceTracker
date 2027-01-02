@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- One pulse that ends as it began. Endless, it would take computing time away from the app that is starting. -->
 <objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
     android:propertyName="strokeAlpha" android:valueType="floatType" android:valueFrom="0.6" android:valueTo="0.95"
-    android:duration="600" android:repeatCount="infinite" android:repeatMode="reverse"
+    android:duration="600" android:repeatCount="1" android:repeatMode="reverse"
     android:interpolator="@android:interpolator/fast_out_slow_in" />

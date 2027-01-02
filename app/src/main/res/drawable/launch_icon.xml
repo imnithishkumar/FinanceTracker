@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ splash icon: the FT monogram with a glow that breathes through the glass F while the app loads. -->
+<!-- Android 12+ splash icon: the FT monogram with a pulse of light through the glass F. -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">
         <vector 
