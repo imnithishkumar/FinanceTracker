@@ -17,7 +17,7 @@ import com.nerdants.financetracker.R
 import kotlin.concurrent.thread
 
 private const val FRAME = 33L            // ms: 30 pictures a second are plenty for slow colours and leave time for loading
-private const val SHARE = 3              // colours are drawn at a third of the resolution: they are soft anyway
+private const val SHARE = 2              // drawn at half the resolution: colours are soft and the logo is grainy anyway
 
 /**
  * The first thing on screen: flowing colour that keeps moving while the app is still loading. Building the screens keeps the
@@ -39,8 +39,10 @@ internal class LaunchCurtain(context: Context, base: Int, val accent: Int) : Fra
         isClickable = true                                          // nothing behind it can be touched yet
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addView(surface, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val side = (288 * density).toInt()                          // as on the splash screen
-        addView(ImageView(context).apply { setImageResource(R.drawable.ic_launcher_foreground) }, LayoutParams(side, side, Gravity.CENTER))
+        if (!painter.drawsLogo) {
+            val side = (288 * density).toInt()                      // as on the splash screen
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_launcher_foreground) }, LayoutParams(side, side, Gravity.CENTER))
+        }
         surface.holder.setFormat(PixelFormat.RGBX_8888)
         surface.holder.addCallback(this)
     }

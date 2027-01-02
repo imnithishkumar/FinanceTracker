@@ -37,14 +37,31 @@ float clearness(float2 xy, float reveal) {
 private const val COLOURS = COMMON + """
 uniform float grid;      // px
 uniform float bloom;     // 0 = the plain colour of the splash screen
+uniform float unit;      // px per unit of the logo drawing, which is 108 wide
 layout(color) uniform half4 base;
 layout(color) uniform half4 deep;
 layout(color) uniform half4 bright;
 layout(color) uniform half4 accent;
 layout(color) uniform half4 violet;
 
+float line(float2 p, float2 a, float2 b) {
+    float2 d = b - a;
+    return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
+}
+// The FT monogram of ic_launcher_foreground: x = the glass F, y = the T.
+float2 logo(float2 p) {
+    float f = min(line(p, float2(35, 76), float2(35, 44)), min(line(p, float2(35, 44), float2(50, 44)), line(p, float2(35, 59), float2(46, 59))));
+    float t = min(line(p, float2(50, 33), float2(76, 33)), line(p, float2(63, 33), float2(63, 76)));
+    return 1.0 - smoothstep(float2(4.35), float2(5.15), float2(f, t));
+}
+
 half4 main(float2 xy) {
-    float2 p = xy / max(size.x, size.y) * 3.3;
+    float m = max(size.x, size.y);
+    float2 grain = float2(hash(xy), hash(xy + 71.7)) - 0.5;
+    // Everything is seen through moving, grainy glass.
+    float2 bend = float2(noise(xy / m * 9.0 + time * 0.8), noise(xy / m * 9.0 + 31.0 - time * 0.7)) - 0.5;
+    float rough = smoothstep(0.35, 0.75, noise(xy / m * 4.0 - time * 0.5));
+    float2 p = (xy / m + bloom * (bend * 0.16 + grain * 0.07 * rough)) * 3.3;
     float2 q = float2(noise(p * 1.2 + time * 0.55), noise(p * 1.2 + 5.2 - time * 0.45));
     float a = noise(p * 1.1 + q * 2.6 + time * 0.30);
     float b = noise(p * 0.9 - q * 2.2 + 9.1 - time * 0.25);
@@ -61,6 +78,17 @@ half4 main(float2 xy) {
     c += 0.5 * point * twinkle * twinkle * smoothstep(0.45, 0.75, noise(p * 2.2 - q + time * 0.9));
 
     c = clamp(mix(float3(base.rgb), c, bloom), 0.0, 1.0);
+
+    // The logo melts and forms again, each part in its own time, until it dissolves into the app.
+    float2 at = (xy - size * 0.5) / unit + 54.0;
+    float2 w = float2(noise(at * 0.075 + time * 1.1), noise(at * 0.075 + 40.0 - time * 1.0)) - 0.5;
+    float melt = smoothstep(0.0, 0.5, time) * (0.25 + 0.75 * smoothstep(0.30, 0.75, noise(at * 0.03 + time * 0.9))) + reveal * 2.5;
+    float2 o = w * 26.0 * melt + grain * 7.0 * melt * melt;
+    float2 lr = logo(at + o * 0.88); float2 lg = logo(at + o); float2 lb = logo(at + o * 1.12);
+    float seen = 1.0 - smoothstep(0.0, 0.45, reveal);
+    c = mix(c, float3(1.0), float3(lr.x, lg.x, lb.x) * 0.6 * seen);
+    c = mix(c, float3(1.0), float3(lr.y, lg.y, lb.y) * seen);
+
     float left = 1.0 - clearness(xy, min(1.0, reveal * 1.45));     // gone first, so the bent app can be seen
     return half4(half3(c * left), half(left));
 }
@@ -96,9 +124,10 @@ internal class DreamShaders {
         setFloatUniform("reveal", reveal)
     }
 
-    fun colours(size: Size, time: Float, reveal: Float, bloom: Float, grid: Float, base: Int, accent: Int): Shader {
+    fun colours(size: Size, time: Float, reveal: Float, bloom: Float, dp: Float, base: Int, accent: Int): Shader {
         colours.common(size, time, reveal)
-        colours.setFloatUniform("grid", grid)
+        colours.setFloatUniform("grid", 5 * dp)
+        colours.setFloatUniform("unit", 288 * dp / 108 * 0.84f)     // as large as on the splash screen
         colours.setFloatUniform("bloom", bloom)
         colours.setColorUniform("base", base)
         colours.setColorUniform("deep", 0xFF063F7C.toInt())

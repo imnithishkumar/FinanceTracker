@@ -20,12 +20,15 @@ internal class LiquidPainter(private val base: Int, private val accent: Int) {
     private val shaders = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) DreamShaders() else null
     private val paint = Paint()
 
+    /** The shader draws the logo too. Otherwise whoever uses this puts it on top. */
+    val drawsLogo: Boolean get() = shaders != null
+
     /** [time] in seconds since the colours began. [reveal] 0..1 clears them away. [dp] is the size of one dp on this canvas. */
     fun draw(canvas: Canvas, width: Float, height: Float, time: Float, reveal: Float, dp: Float) {
         if (width < 1f || height < 1f) return
         val bloom = (time / 0.6f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaders != null) {
-            paint.shader = shaders.colours(Size(width, height), time, reveal, bloom, 5 * dp, base, accent)
+            paint.shader = shaders.colours(Size(width, height), time, reveal, bloom, dp, base, accent)
             canvas.drawRect(0f, 0f, width, height, paint)
             return
         }

@@ -47,14 +47,14 @@ import kotlin.math.sin
 private const val SHORTEST = 700f        // ms of colour before the app may appear
 private const val LONGEST = 3_500L       // ms after the app is built; then it appears, whatever is still loading
 private const val HOP = 340f             // ms
-private const val REVEAL = 1_500f        // ms
+private const val REVEAL = 1_900f        // ms
 private val Settle = CubicBezierEasing(0.35f, 0f, 0.4f, 1f)
 
 /** Screens that load something call this when they have something to show. Ends the colours of [LaunchIntro]. */
 internal val LocalLaunchReady = staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
- * Once per start of the app: liquid colour flows while the app loads, the T of the logo hops, and the app forms out of the
+ * Once per start of the app: liquid colour flows and the logo melts in it while the app loads, then the app forms out of the
  * colour: bent and grainy at first, sharp in the end. With animations switched off in the phone's settings it is gone at once.
  *
  * [curtain] shows the same colours until the app below is built; this takes over from it without a seam. Without one the
@@ -68,6 +68,10 @@ internal fun LaunchIntro(curtain: LaunchCurtain? = null, onOpen: () -> Unit = {}
     var clock by remember { mutableFloatStateOf(0f) }             // ms of colour
     var hop by remember { mutableFloatStateOf(0f) }               // each 0..1
     var reveal by remember { mutableFloatStateOf(0f) }
+
+    val blue = colorResource(R.color.launch_background).toArgb()
+    val accent = curtain?.accent ?: AppDesign.colors.accent.toArgb()
+    val painter = remember(blue, accent) { LiquidPainter(blue, accent) }
 
     LaunchedEffect(Unit) {
         if (!played && currentCoroutineContext()[MotionDurationScale]?.scaleFactor != 0f) {
@@ -90,7 +94,7 @@ internal fun LaunchIntro(curtain: LaunchCurtain? = null, onOpen: () -> Unit = {}
                         curtain!!.leave(); covered = false
                         last = withFrameMillis { it }
                     }
-                    if (go) { hop = 0.001f; onOpen() }
+                    if (go) { hop = if (painter.drawsLogo) 1f else 0.001f; onOpen() }
                 } else {
                     clock += step
                     if (hop < 1f) hop = (hop + step / HOP).coerceAtMost(1f) else reveal = (reveal + step / REVEAL).coerceAtMost(1f)
@@ -116,12 +120,9 @@ internal fun LaunchIntro(curtain: LaunchCurtain? = null, onOpen: () -> Unit = {}
             }) { content() }
         }
         if (!played) {
-            val blue = colorResource(R.color.launch_background).toArgb()
-            val accent = curtain?.accent ?: AppDesign.colors.accent.toArgb()
-            val painter = remember(blue, accent) { LiquidPainter(blue, accent) }
             Canvas(Modifier.fillMaxSize().testTag("launch-intro").pointerInput(Unit) { detectTapGestures { } }) {
                 drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, clock / 1000, Settle.transform(reveal), 1.dp.toPx()) }
-                mark(
+                if (!painter.drawsLogo) mark(
                     hop = sin(hop * PI.toFloat()) * 9f,
                     scale = 1f + 0.35f * FastOutSlowInEasing.transform(part(reveal, 0f, 0.35f)),
                     alpha = 1f - part(reveal, 0f, 0.3f)

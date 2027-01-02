@@ -34,7 +34,7 @@ class LaunchIntroTest {
         restoration.setContent { LaunchIntro { Ready(); Box(Modifier.fillMaxSize()) { Button({ taps++ }) { Text("Home") } } } }
         rule.mainClock.advanceTimeBy(300)
         rule.onNodeWithTag("launch-intro").assertExists()
-        rule.mainClock.advanceTimeBy(3_000)
+        rule.mainClock.advanceTimeBy(3_500)
         rule.onNodeWithTag("launch-intro").assertDoesNotExist()
         rule.mainClock.autoAdvance = true
         rule.onNodeWithText("Home").performClick()
@@ -50,7 +50,7 @@ class LaunchIntroTest {
         rule.mainClock.advanceTimeBy(2_500)
         rule.onNodeWithTag("launch-intro").assertExists()
         loaded = true
-        rule.mainClock.advanceTimeBy(2_600)
+        rule.mainClock.advanceTimeBy(3_000)
         rule.onNodeWithTag("launch-intro").assertDoesNotExist()
     }
 
