@@ -63,8 +63,9 @@ class ThemeContrastTest {
         for (b in c.behind()) for (s in c.glasses(b) + b) {
             val bar = c.bar.compositeOver(s)
             check("$name tab", c.text, bar); check("$name selected tab", c.accentText, c.drop.compositeOver(bar))
-            check("$name selected section", c.accentText, c.drop.compositeOver(s))
         }
+        // The section strip is a piece of glass itself, so its drop never lies straight on a light.
+        for (b in c.behind()) for (s in c.glasses(b)) check("$name selected section", c.accentText, c.drop.compositeOver(s))
     }
 
     @Test fun materialComponents() = everyTone { name, c ->
