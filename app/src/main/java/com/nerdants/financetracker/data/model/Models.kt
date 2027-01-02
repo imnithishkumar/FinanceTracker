@@ -25,7 +25,6 @@ const val DEFAULT_ACCOUNT_ID = "default"
 enum class AccountType(val label: String, val isCredit: Boolean = false) {
     CASH("Cash"),
     BANK("Bank account"),
-    DEBIT_CARD("Debit card"),
     CREDIT_CARD("Credit card", isCredit = true),
     WALLET("Wallet")
 }
@@ -40,7 +39,8 @@ data class Account(
 )
 
 val Account.accountType: AccountType
-    get() = AccountType.entries.firstOrNull { it.name == type } ?: AccountType.CASH
+    get() = AccountType.entries.firstOrNull { it.name == type }
+        ?: if (type == "DEBIT_CARD") AccountType.BANK else AccountType.CASH      // a debit card only spends from its bank account
 
 val DEFAULT_ACCOUNT = Account(DEFAULT_ACCOUNT_ID, "Default account", AccountType.CASH.name, 0.0)
 
@@ -60,6 +60,13 @@ data class AccountSummary(
     val available: Double? get() = CreditCard.available(account.creditLimit, balance)
     val needsLimit: Boolean get() = account.accountType.isCredit && CreditCard.needsLimit(account.creditLimit, balance)
 }
+
+/** "Total balance": your own money (cash, bank, wallet). Credit cards are left out, both what you owe and what is left. */
+fun List<AccountSummary>.ownMoney(): Double = filter { !it.account.accountType.isCredit }.sumOf { it.balance }
+
+/** What you owe on all credit cards together. */
+fun List<AccountSummary>.owedOnCards(): Double =
+    filter { it.account.accountType.isCredit }.sumOf { (-it.balance).coerceAtLeast(0.0) }
 
 // ---------------------------------------------------------------- Transactions
 /** users/{uid}/transactions/{id} */
@@ -113,12 +120,11 @@ data class BudgetStatus(val id: String, val label: String, val limit: Double, va
 
 data class CategorySpend(val category: String, val amount: Double)
 
-/** [opening] = sum of all accounts' opening balances, so balance == sum of account balances. */
+/** Income and spending of a period. */
 data class Totals(
-    val income: Double = 0.0, val expense: Double = 0.0,
-    val opening: Double = 0.0, val debtNet: Double = 0.0   // debtNet = account-linked debt inflows - outflows
+    val income: Double = 0.0, val expense: Double = 0.0
 ) {
-    val balance: Double get() = opening + income - expense + debtNet
+    val balance: Double get() = income - expense
 
     companion object {
         fun of(list: List<Transaction>) = Totals(

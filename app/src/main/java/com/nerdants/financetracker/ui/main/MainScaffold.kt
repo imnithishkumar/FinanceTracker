@@ -80,7 +80,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     val contactsVm: ContactsViewModel = viewModel(factory = contactsViewModelFactory(container, vm.debtItems))
     val planner: PlannerViewModel = viewModel(factory = plannerViewModelFactory(vm))
     val cs = MaterialTheme.colorScheme
-    val totals by vm.allTotals.collectAsStateWithLifecycle()
+    val totalBalance by vm.totalBalance.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val plannerMessage by planner.message.collectAsStateWithLifecycle()
     val goals by planner.goals.collectAsStateWithLifecycle()
@@ -120,7 +120,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            MainHeader(balance = if (tab == TAB_HABITS) null else totals.balance, load = load) {
+            MainHeader(balance = if (tab == TAB_HABITS) null else totalBalance, load = load) {
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu") }
                     MainMenu(

@@ -3,7 +3,7 @@ package com.nerdants.financetracker.domain.finance
 
 /**
  * A card's balance is money you OWE, so it is zero or negative: limit 50,000 with 13,649.61 left = -36,350.39.
- * What is left of the limit is the bank's money and never counts towards your total balance.
+ * Cards are not part of the total balance (see ownMoney).
  */
 object CreditCard {
     fun owed(limit: Double, available: Double): Double = round(limit - available)

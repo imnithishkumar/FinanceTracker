@@ -43,6 +43,10 @@ fun AccountsScreen(vm: MainViewModel) {
                 AppButton(onClick = { showNew = true }) { Text("Add") }
             }
         }
+        if (summaries.any { it.account.accountType.isCredit }) item {
+            Text("Credit cards are not part of your total balance. You owe ${Money.format(summaries.owedOnCards())} on cards.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         items(summaries, key = { it.account.id }) { s ->
             AccountCard(s, onEdit = { editTarget = s }, onDelete = { deleteTarget = s })
         }
@@ -97,7 +101,7 @@ internal fun AccountCard(s: AccountSummary, onEdit: () -> Unit, onDelete: () -> 
             }
             s.available?.let { CardLimit(s, it) }
             if (s.needsLimit) {
-                Text("This is counted as money you have. If it is what's left of your limit, tap Edit and add the credit limit.",
+                Text("Tap Edit and add the credit limit to see what you owe on this card.",
                     color = AppDesign.colors.warning, style = MaterialTheme.typography.bodySmall)
             }
             if (negative && !owed) {
@@ -174,7 +178,7 @@ internal fun AccountDialog(
     var type by remember { mutableStateOf(account?.accountType ?: AccountType.BANK) }
     var submitted by remember { mutableStateOf(false) }
 
-    // ---- cash, bank, debit card, wallet: the opening balance
+    // ---- cash, bank, wallet: the opening balance
     var opening by remember { mutableStateOf(account?.openingBalance?.let { abs(it).toInputString() } ?: "") }
     var overdrawn by remember { mutableStateOf((account?.openingBalance ?: 0.0) < 0) }
     val openingAbs = if (opening.isBlank()) 0.0 else opening.toDoubleOrNull()?.takeIf { it < 1e12 }
@@ -222,7 +226,7 @@ internal fun AccountDialog(
                     owedNow?.let {
                         Text(
                             when {
-                                it > 0.005 -> "You owe ${Money.format(it)} on this card. It lowers your total balance."
+                                it > 0.005 -> "You owe ${Money.format(it)} on this card."
                                 it < -0.005 -> "You paid ${Money.format(-it)} too much, so the card owes you."
                                 else -> "You owe nothing on this card."
                             }, fontWeight = FontWeight.SemiBold
@@ -276,7 +280,7 @@ private fun DeleteAccountDialog(
                         onSelect = { n -> moveTo = others.first { it.name == n }.id }
                     )
                 }
-                if (s.account.openingBalance != 0.0) {
+                if (s.account.openingBalance != 0.0 && !s.account.accountType.isCredit) {
                     Text(
                         "Its opening balance (${Money.format(s.account.openingBalance)}) will no longer count towards your total balance.",
                         style = MaterialTheme.typography.bodySmall

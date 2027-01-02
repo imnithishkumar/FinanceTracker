@@ -109,13 +109,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.share(emptyList())
 
-    /** Pinned top-bar totals (all-time). Balance includes opening balances = sum of account balances. */
-    val allTotals: StateFlow<Totals> = combine(transactions, accounts) { tx, accs ->
-        Totals.of(tx).copy(
-            opening = accs.sumOf { it.openingBalance },
-            debtNet = tx.filter { it.isDebtIn }.sumOf { it.amount } - tx.filter { it.isDebtOut }.sumOf { it.amount }
-        )
-    }.share(Totals())
+    /** The balance in the top bar: cash, bank and wallet accounts, without credit cards. */
+    val totalBalance: StateFlow<Double> = accountSummaries.map { it.ownMoney() }.share(0.0)
 
     private val rangeTx = combine(transactions, _filter) { list, f ->
         list.filter { f.contains(it.date.toCalendarDate()) }
