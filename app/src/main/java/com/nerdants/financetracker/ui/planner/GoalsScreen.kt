@@ -40,7 +40,7 @@ fun GoalsScreen(vm: MainViewModel, planner: PlannerViewModel) {
     val today = LocalDate.now()
     val c = AppDesign.colors
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             AppButton(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) { Text("New savings goal") }
         }

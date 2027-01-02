@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -92,10 +93,11 @@ fun DropdownField(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.widthIn(min = fieldWidth),
-            containerColor = c.bar,
+            shape = RoundedCornerShape(22.dp),
+            containerColor = c.menu,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, c.border)
+            border = BorderStroke(1.dp, c.rimLow)
         ) {
             if (options.size >= SEARCH_THRESHOLD) {
                 AppTextField(

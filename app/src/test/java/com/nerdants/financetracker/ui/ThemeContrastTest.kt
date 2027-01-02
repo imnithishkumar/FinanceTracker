@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.nerdants.financetracker.ui.design.AppColors
 import com.nerdants.financetracker.ui.design.AppPalette
-import com.nerdants.financetracker.ui.design.TINT
 import com.nerdants.financetracker.ui.theme.schemeOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,20 +26,46 @@ class ThemeContrastTest {
 
     @Test fun textOnTheAccent() = everyTone { name, c -> check("$name text on accent", c.onAccent, c.accent) }
 
-    @Test fun textOnCards() = everyTone { name, c ->
-        for (s in listOf(c.card, c.inputFill)) {
+    /** The window colour and each light: everything else behind the glass is a mix of these. */
+    private fun AppColors.behind() = lights + background
+    private fun AppColors.glasses(behind: Color) =
+        listOf(glassTop, glassBottom).map { it.compositeOver(behind) }.flatMap { listOf(it, sheen.compositeOver(it)) }
+
+    @Test fun textOnGlassOverEveryLight() = everyTone { name, c ->
+        for (b in c.behind()) for (s in c.glasses(b)) {
             check("$name text", c.text, s); check("$name muted", c.muted, s); check("$name accent", c.accentText, s)
             for ((k, v) in mapOf("income" to c.income, "expense" to c.expense, "warning" to c.warning)) {
-                val tinted = v.copy(alpha = TINT).compositeOver(s)
+                val tinted = v.copy(alpha = c.tintShare).compositeOver(s)
                 check("$name $k", v, s); check("$name $k on its tint", v, tinted); check("$name muted on $k tint", c.muted, tinted)
             }
+            val field = c.inputFill.compositeOver(s)
+            check("$name text in a field", c.text, field); check("$name label in a field", c.muted, field)
+            check("$name field outline", c.outline, field, 3f)
         }
     }
 
-    @Test fun textOnTheBackdrop() = everyTone { name, c ->
-        check("$name text on backdrop", c.text, c.background); check("$name muted on backdrop", c.muted, c.background)
-        check("$name accent on backdrop", c.accentText, c.background)
-        check("$name outline", c.outline, c.inputFill, 3f)
+    @Test fun textDirectlyOnTheLights() = everyTone { name, c ->
+        for (b in c.behind()) {
+            check("$name text", c.text, b); check("$name muted", c.muted, b); check("$name accent", c.accentText, b)
+            check("$name chip outline", c.outline, c.inputFill.compositeOver(b), 3f)
+        }
+    }
+
+    /** Dialogs and menus can lie over anything, so the worst cases are black and white. */
+    @Test fun textOnThickGlassOverAnything() = everyTone { name, c ->
+        for (b in listOf(Color.Black, Color.White)) c.panel.compositeOver(b).let {
+            check("$name text on a panel", c.text, it); check("$name muted on a panel", c.muted, it); check("$name accent on a panel", c.accentText, it)
+        }
+    }
+
+    /** The tab bar blurs what is behind it, so that is a mix of glass and lights. */
+    @Test fun tabLabels() = everyTone { name, c ->
+        for (b in c.behind()) for (s in c.glasses(b) + b) {
+            val bar = c.bar.compositeOver(s)
+            check("$name tab", c.text, bar); check("$name selected tab", c.accentText, c.drop.compositeOver(bar))
+        }
+        // The section strip is a piece of glass itself, so its drop never lies straight on a light.
+        for (b in c.behind()) for (s in c.glasses(b)) check("$name selected section", c.accentText, c.drop.compositeOver(s))
     }
 
     @Test fun materialComponents() = everyTone { name, c ->

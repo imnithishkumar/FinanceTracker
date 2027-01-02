@@ -75,7 +75,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList(), onEditDone
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { if (vm.editing.value == null) { amountFocus.requestFocus(); keyboard?.show() } }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
+    Column(Modifier.fillMaxSize().padding(bottom = LocalBarSpace.current).imePadding()) {
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)

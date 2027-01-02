@@ -7,7 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -54,6 +53,7 @@ import com.nerdants.financetracker.domain.model.Habit
 import com.nerdants.financetracker.ui.design.AppButton
 import com.nerdants.financetracker.ui.design.AppCard
 import com.nerdants.financetracker.ui.design.AppFilterChip
+import com.nerdants.financetracker.ui.design.screenPadding
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -77,12 +77,12 @@ fun HabitsScreen(vm: HabitsViewModel, header: @Composable () -> Unit = {}) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshToday() }
 
     when (val s = state) {
-        HabitsUiState.Loading -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        HabitsUiState.Loading -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding())) {
             header()
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
         is HabitsUiState.Error -> Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), horizontalAlignment = Alignment.CenterHorizontally
         ) {
             header()
             Spacer(Modifier.height(24.dp))
@@ -114,7 +114,7 @@ private fun DashboardContent(data: DashboardData, vm: HabitsViewModel, header: @
     var pickDate by remember { mutableStateOf(false) }
     val isToday = data.focusDate == data.today
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { header() }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -253,8 +253,8 @@ private fun DashboardContent(data: DashboardData, vm: HabitsViewModel, header: @
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier) {
     Column(
-        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)
+        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .background(com.nerdants.financetracker.ui.design.AppDesign.colors.inputFill).padding(12.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)

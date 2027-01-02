@@ -59,7 +59,7 @@ fun ImportScreen(vm: MainViewModel, importVm: ImportViewModel, onFinished: () ->
     fun pick(field: String): (String) -> Unit = { choice -> importVm.setColumn(field, headerOptions.indexOf(choice).takeIf { it > 0 }?.minus(1)) }
     var showErrors by remember { mutableStateOf(false) }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (s.done != null) {
             item {
                 AppCard(Modifier.fillMaxWidth(), tint = c.income) {

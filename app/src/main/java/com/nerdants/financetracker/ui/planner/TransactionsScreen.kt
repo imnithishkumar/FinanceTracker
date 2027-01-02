@@ -68,7 +68,7 @@ fun TransactionsScreen(vm: MainViewModel, onEdit: (Transaction) -> Unit) {
     val totals = remember(results) { TxSearch.totals(results) }
     val byId = remember(transactions) { transactions.associateBy { it.id } }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             AppTextField(
                 value = text, onValueChange = { text = it.take(80) }, singleLine = true,

@@ -39,7 +39,7 @@ internal fun schemeOf(c: AppColors): ColorScheme {
 }
 
 /**
- * Solid-colour theme. Material You dynamic color is intentionally NOT used so the brand palette
+ * Liquid glass theme. Material You dynamic color is intentionally NOT used so the brand palette
  * and the contrast ratios stay predictable.
  */
 @Composable

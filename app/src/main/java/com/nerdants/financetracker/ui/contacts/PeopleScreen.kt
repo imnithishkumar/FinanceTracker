@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +39,7 @@ import com.nerdants.financetracker.domain.model.ContactSummary
 import com.nerdants.financetracker.domain.model.Direction
 import com.nerdants.financetracker.ui.design.AppAlertDialog
 import com.nerdants.financetracker.ui.design.AppButton
+import com.nerdants.financetracker.ui.design.screenPadding
 import com.nerdants.financetracker.ui.design.AppCard
 import com.nerdants.financetracker.ui.design.AppDesign
 import com.nerdants.financetracker.ui.design.AppOutlinedButton
@@ -99,7 +99,7 @@ fun PeopleScreen(vm: ContactsViewModel, onAddDebt: (contactId: String) -> Unit) 
 @Composable
 private fun ContactList(s: ContactsUiState.Content, vm: ContactsViewModel, onOpen: (String) -> Unit, onAdd: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("People", style = MaterialTheme.typography.titleLarge)
@@ -209,7 +209,7 @@ private fun ContactDetail(
     val cs = MaterialTheme.colorScheme
     var confirmDelete by remember { mutableStateOf(false) }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { TextButton(onClick = onBack) { Text("‹ People") } }
 
         item {

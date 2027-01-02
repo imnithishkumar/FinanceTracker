@@ -67,7 +67,7 @@ fun DebtsScreen(
     // status (overdue) depends on today's date; refresh after the app was in the background
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshToday() }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Debts", style = MaterialTheme.typography.titleLarge)

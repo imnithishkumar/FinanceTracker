@@ -1,6 +1,7 @@
 // app/src/main/java/com/nerdants/financetracker/ui/main/PalettePicker.kt
 package com.nerdants.financetracker.ui.main
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -15,13 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nerdants.financetracker.ui.design.AppDesign
 import com.nerdants.financetracker.ui.design.AppPalette
-import com.nerdants.financetracker.ui.design.solidAccent
+import com.nerdants.financetracker.ui.design.ballBrush
 
 private const val PER_ROW = 4
 
@@ -52,7 +54,7 @@ private fun Swatch(p: AppPalette, selected: Boolean, dark: Boolean, modifier: Mo
     ) {
         Box(
             Modifier.size(48.dp).then(if (selected) Modifier.border(2.dp, c.accentText, CircleShape) else Modifier)
-                .padding(4.dp).fillMaxSize().solidAccent(CircleShape, accent = tone.accent),
+                .padding(4.dp).fillMaxSize().clip(CircleShape).background(ballBrush(tone)).border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
             contentAlignment = Alignment.Center
         ) { if (selected) Icon(Icons.Default.Check, null, tint = tone.onAccent) }
         Text(

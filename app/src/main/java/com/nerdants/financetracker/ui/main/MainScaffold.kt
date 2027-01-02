@@ -9,10 +9,14 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
@@ -29,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -121,7 +128,8 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
         ) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    Scaffold(
+    val backdrop = rememberGlassBackdrop()
+    CompositionLocalProvider(LocalGlassBackdrop provides backdrop) { Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             MainHeader(balance = if (tab == TAB_HABITS) null else totalBalance, load = load) {
@@ -142,15 +150,21 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
             SnackbarHost(snackbar) { data ->
                 Snackbar(
                     data,
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = cs.surfaceContainerHigh,
+                    modifier = Modifier.padding(horizontal = 12.dp).panelGlass(RoundedCornerShape(24.dp)),
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = Color.Transparent,
                     contentColor = cs.onSurface,
                     actionColor = cs.primary
                 )
             }
         }
     ) { padding ->
-        Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+        // The content runs on behind the tab bar, which shows it bent and blurred. LocalBarSpace keeps the end reachable.
+        val sides = LocalLayoutDirection.current
+        Box(
+            Modifier.padding(start = padding.calculateStartPadding(sides), end = padding.calculateEndPadding(sides)).fillMaxSize()
+                .glassSource(backdrop).padding(top = padding.calculateTopPadding()).consumeWindowInsets(padding)
+        ) { CompositionLocalProvider(LocalBarSpace provides padding.calculateBottomPadding()) {
             tabStates.SaveableStateProvider(tab) { when (tab) {
                 TAB_DASHBOARD -> LoadGate(load, vm::retryLoad) { DashboardHost(vm, onEdit = { t ->
                     if (t.isTransfer) billPayment = t
@@ -167,8 +181,8 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
                 TAB_DEBTS -> LoadGate(load, vm::retryLoad) { DebtsHost(vm, contactsVm) }
                 else -> HabitsScreen(habitsVm, header = { MoneyHabitsCard(vm, planner) })
             } }
-        }
-    }
+        } }
+    } }
 
     billPayment?.let { t ->
         val summaries by vm.accountSummaries.collectAsStateWithLifecycle()
@@ -198,30 +212,30 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
     if (confirmSignOut) SignOutDialog(onDismiss = { confirmSignOut = false }, onConfirm = { confirmSignOut = false; onSignOut() })
 }
 
-/** Labels stay on one line: they grow only a little with the phone's text size, the icons carry the rest. */
+/** A floating pill of refracting glass. Labels stay on one line: they grow only a little with the phone's text size. */
 @Composable
 internal fun MainBottomBar(tab: Int, onSelect: (Int) -> Unit) {
-    val c = AppDesign.colors
     val cs = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    AppBox(Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
-        NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
-            val itemColors = NavigationBarItemDefaults.colors(
-                selectedIconColor = c.onAccent,
-                selectedTextColor = cs.onSurface,
-                indicatorColor = c.accent,
-                unselectedIconColor = cs.onSurfaceVariant,
-                unselectedTextColor = cs.onSurfaceVariant
-            )
-            TABS.forEachIndexed { i, (label, icon) ->
-                NavigationBarItem(
-                    selected = tab == i, onClick = { onSelect(i) }, colors = itemColors, icon = { Icon(icon, null) },
-                    label = {
-                        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
-                            Text(label, maxLines = 1, softWrap = false)
-                        }
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().floatingGlass(CircleShape, corner = 34.dp).padding(5.dp)) {
+            SlidingDropRow(TABS.size, tab, Modifier.fillMaxWidth()) { i, m ->
+                val (label, icon) = TABS[i]
+                val on = i == tab
+                val color = if (on) cs.primary else cs.onSurface
+                val source = remember { MutableInteractionSource() }
+                Column(
+                    m.weight(1f).heightIn(min = 58.dp)
+                        .selectable(selected = on, role = Role.Tab, interactionSource = source, indication = null, onClick = { onSelect(i) })
+                        .liquidPress(source),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+                ) {
+                    Icon(icon, null, tint = color)
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+                        Text(label, maxLines = 1, softWrap = false, color = color, style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
                     }
-                )
+                }
             }
         }
     }
@@ -229,7 +243,10 @@ internal fun MainBottomBar(tab: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 internal fun MainMenu(expanded: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit, onExport: () -> Unit, onReport: () -> Unit, onSignOut: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(
+        expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(22.dp), containerColor = AppDesign.colors.menu,
+        tonalElevation = 0.dp, shadowElevation = 0.dp, border = BorderStroke(1.dp, AppDesign.colors.rimLow)
+    ) {
         DropdownMenuItem(text = { Text("Settings") }, onClick = { onDismiss(); onSettings() })
         DropdownMenuItem(text = { Text("Export transactions") }, onClick = { onDismiss(); onExport() })
         if (Features.CLOUD_FUNCTIONS)

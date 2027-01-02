@@ -52,7 +52,7 @@ fun TrendsScreen(vm: MainViewModel) {
     val line = remember(rows, months, category) { category?.let { Trends.categoryTrend(rows, it, end, months) }.orEmpty() }
     val c = AppDesign.colors
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(3, 6, 12).forEach { m ->
