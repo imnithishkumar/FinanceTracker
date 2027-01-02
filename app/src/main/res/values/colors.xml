@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The middle of the app icon's blue. LaunchIntro.kt paints the same colour, so the two screens join without a seam. -->
+    <color name="launch_background">#FF0678BF</color>
+</resources>

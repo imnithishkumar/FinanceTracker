@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- app/src/main/res/values-night/themes.xml (REPLACE) -->
 <resources>
     <style name="Theme.FinanceTracker" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FF0D0D14</item>
+        <!-- FinanceTheme swaps this for the chosen palette's colour as soon as the app is up. -->
+        <item name="android:windowBackground">@drawable/launch_screen</item>
     </style>
 </resources>
