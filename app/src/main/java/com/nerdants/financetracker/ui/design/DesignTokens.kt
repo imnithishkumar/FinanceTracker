@@ -39,7 +39,7 @@ class AppColors(
     /** The tab bar: thinner than a panel, because what is behind it is blurred. */
     val bar = panel.copy(alpha = if (isDark) 0.62f else 0.66f)
     /** The sliding drop that marks the selected tab or section. */
-    val drop = Color.White.copy(alpha = if (isDark) 0.16f else 0.78f)
+    val drop = Color.White.copy(alpha = if (isDark) 0.12f else 0.78f)
     val rimBright = Color.White.copy(alpha = if (isDark) 0.50f else 0.95f)
     val rimDim = if (isDark) Color.White.copy(alpha = 0.10f) else border.copy(alpha = 0.75f)
     val rimLow = Color.White.copy(alpha = if (isDark) 0.24f else 0.70f)
