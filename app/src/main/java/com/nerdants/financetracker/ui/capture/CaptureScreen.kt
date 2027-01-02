@@ -78,7 +78,7 @@ fun CaptureScreen(vm: MainViewModel, goals: List<Goal> = emptyList(), onEditDone
     // A new entry starts with the amount: open the number pad straight away.
     val amountFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val typing = WindowInsets.isImeVisible
+    val typing = isTyping()
     val focus = LocalFocusManager.current
     val scroll = rememberScrollState()
     val categoryView = remember { BringIntoViewRequester() }

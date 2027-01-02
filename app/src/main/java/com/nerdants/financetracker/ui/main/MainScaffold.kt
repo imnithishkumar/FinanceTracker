@@ -152,7 +152,7 @@ fun MainScaffold(vm: MainViewModel, onSignOut: () -> Unit) {
         containerColor = Color.Transparent,
         topBar = {
             // While an entry is typed the balance makes room, so the category stays in view on a small phone.
-            val typing = tab == TAB_ADD && WindowInsets.isImeVisible
+            val typing = isTyping() && tab == TAB_ADD
             Column(if (typing) Modifier.statusBarsPadding() else Modifier) { AnimatedVisibility(!typing) { Column {
                 MainHeader(balance = if (tab == TAB_HABITS) null else totalBalance, load = load) {
                     Box {

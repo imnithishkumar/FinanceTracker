@@ -41,6 +41,8 @@ import com.nerdants.financetracker.domain.model.Contact
 import com.nerdants.financetracker.domain.model.ContactDebt
 import com.nerdants.financetracker.domain.model.ContactSummary
 import com.nerdants.financetracker.domain.model.Direction
+import androidx.compose.ui.platform.LocalDensity
+import com.nerdants.financetracker.ui.components.LARGE_TEXT
 import com.nerdants.financetracker.ui.design.AppAlertDialog
 import com.nerdants.financetracker.ui.design.AppButton
 import com.nerdants.financetracker.ui.design.screenPadding
@@ -116,7 +118,7 @@ private fun ContactList(s: ContactsUiState.Content, vm: ContactsViewModel, onOpe
                 AppCard(Modifier.fillMaxWidth(), tint = cs.primary) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(plural(s.legacyDebtCount, "debt is", "debts are") + " not linked to a person yet", fontWeight = FontWeight.SemiBold)
-                        Text("Organise them to see one balance per person. Nothing is renamed or deleted.", style = MaterialTheme.typography.bodySmall)
+                        Text("Organise by name to see one balance per person. Nothing is renamed or deleted.", style = MaterialTheme.typography.bodySmall)
                         AppOutlinedButton(onClick = vm::organiseExistingDebts) { Text("Organise by name") }
                     }
                 }
@@ -223,7 +225,7 @@ private fun ContactDetail(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Avatar(c.name)
                         Column {
-                            Text(c.name, style = MaterialTheme.typography.titleLarge)
+                            Text(c.name, style = if (LocalDensity.current.fontScale >= LARGE_TEXT) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
                             if (c.phone.isNotBlank()) Text(c.phone, style = MaterialTheme.typography.bodyMedium)
                             c.email?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
                         }

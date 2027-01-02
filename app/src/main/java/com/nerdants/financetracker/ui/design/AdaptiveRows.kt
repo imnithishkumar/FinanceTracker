@@ -1,9 +1,15 @@
 // app/src/main/java/com/nerdants/financetracker/ui/design/AdaptiveRows.kt
 package com.nerdants.financetracker.ui.design
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,15 +36,18 @@ fun AmountRow(modifier: Modifier = Modifier, columns: Int? = null, gap: Dp = 16.
         }
         val widest = natural.max()
         var n = (columns ?: (measurables.size - 1)).coerceIn(1, measurables.size)
-        while (n > 1 && widest * n + space * (n - 1) > width) n--
+        while (n > 2 && widest * n + space * (n - 1) > width) n--
+        // Two columns may wrap their labels, but never split a word or an amount.
+        if (n == 2 && measurables.any { it.minIntrinsicWidth(Constraints.Infinity) > (width - space) / 2 }) n = 1
         val cell = (width - space * (n - 1)) / n
         val rows = measurables.map { it.measure(Constraints(maxWidth = cell)) }.chunked(n)
         val line = 8.dp.roundToPx()
         layout(width, rows.sumOf { r -> r.maxOf { it.height } } + line * (rows.size - 1)) {
             var y = 0
             rows.forEach { r ->
-                r.forEachIndexed { i, p -> p.placeRelative(i * (cell + space), y) }
-                y += r.maxOf { it.height } + line
+                val h = r.maxOf { it.height }
+                r.forEachIndexed { i, p -> p.placeRelative(i * (cell + space), y + h - p.height) }      // the amounts line up
+                y += h + line
             }
         }
     }
@@ -61,3 +70,12 @@ fun SideOrBelow(modifier: Modifier = Modifier, gap: Dp = 12.dp, side: @Composabl
             layout(width, start.height + line + end.height) { start.placeRelative(0, 0); end.placeRelative(0, start.height + line) }
         }
     }
+
+/** True from the moment the keyboard starts to open until it is closed. */
+@Composable
+fun isTyping(): Boolean {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val open by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    return open
+}

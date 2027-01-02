@@ -539,9 +539,10 @@ private fun HistoryDialog(
     var confirm by remember { mutableStateOf<DebtPayment?>(null) }
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Repayments · ${d.debt.counterparty}") },
+        title = { Text("Repayments") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(d.debt.counterparty, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Paid ${Money.format(d.paid)} of ${Money.format(d.debt.amount)} · left ${Money.format(d.remaining)}",
                     fontWeight = FontWeight.Medium
